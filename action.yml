@@ -1,0 +1,57 @@
+name: AutoDiscover MCP gate
+description: Find the MCP servers committed to a repository, give each a stable passport ID, and fail the check when one is not approved.
+author: AutoDiscover contributors
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: Repository folder to scan (.vscode/mcp.json, .cursor/mcp.json, .mcp.json, .codex/config.toml).
+    default: "."
+  approvals:
+    description: Approvals JSON. Defaults to <path>/.autodiscover/approvals.json when it exists.
+    default: ""
+  policies:
+    description: Policy-as-code JSON. Defaults to AutoDiscover's bundled rules.
+    default: ""
+  fail-on:
+    description: "unapproved (default): fail on any MCP server that is not approved. critical, high, medium or low: fail on rule findings at or above that severity. never: report only."
+    default: unapproved
+  python-version:
+    description: Python used to run the scan.
+    default: "3.12"
+
+outputs:
+  report:
+    description: Path to the JSON report (metadata only, leak-scanned).
+    value: ${{ steps.scan.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - id: scan
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        PYTHONPATH: ${{ github.action_path }}
+        AD_PATH: ${{ inputs.path }}
+        AD_APPROVALS: ${{ inputs.approvals }}
+        AD_POLICIES: ${{ inputs.policies }}
+        AD_FAIL_ON: ${{ inputs.fail-on }}
+        AD_WORKSPACE: ${{ github.workspace }}
+      run: |
+        set -euo pipefail
+        resolve() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$AD_WORKSPACE" "$1" ;; esac; }
+        args=(scan --repo "$(resolve "$AD_PATH")" --fail-on "$AD_FAIL_ON" --format json)
+        [ -n "$AD_APPROVALS" ] && args+=(--approvals "$(resolve "$AD_APPROVALS")")
+        [ -n "$AD_POLICIES" ] && args+=(--policies "$(resolve "$AD_POLICIES")")
+        report="$RUNNER_TEMP/autodiscover-report.json"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        status=0
+        python -m autodiscover "${args[@]}" --output "$report" --summary-file "$GITHUB_STEP_SUMMARY" > /dev/null || status=$?
+        python -m autodiscover "${args[@]}" --format text || true
+        exit $status

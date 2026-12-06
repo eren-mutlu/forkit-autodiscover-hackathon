@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "postgres-mcp": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-postgres"],
+      "env": { "POSTGRES_URL": "postgresql://ci_user:FAKE_ci_pass_DO_NOT_USE@db.example:5432/app" }
+    }
+  }
+}

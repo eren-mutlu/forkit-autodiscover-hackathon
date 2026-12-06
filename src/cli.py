@@ -48,7 +48,7 @@ from .engine import (
 
 TOOL_HOME = Path(__file__).resolve().parents[1]
 DEFAULT_POLICIES = TOOL_HOME / "fixtures" / "policies.json"
-REPO_APPROVALS = PurePosixPath(".forkit", "approvals.json")
+REPO_APPROVALS = PurePosixPath(".autodiscover", "approvals.json")
 FAIL_ON = ("unapproved", "critical", "high", "medium", "low", "never")
 OUTPUT_FIELDS = (*PASSPORT_EXPORT_FIELDS[:5], "command", *PASSPORT_EXPORT_FIELDS[5:12])
 
@@ -250,7 +250,7 @@ def render_markdown(report: dict[str, Any], passed: bool, reasons: list[str]) ->
         out.append("")
     if not passed and any(t["approval"] != "approved" for t in report["tools"]):
         out += [
-            "To approve a tool, add a record with its full passport ID to `.forkit/approvals.json` "
+            "To approve a tool, add a record with its full passport ID to `.autodiscover/approvals.json` "
             "(see the scan's JSON output for the IDs).",
             "",
         ]

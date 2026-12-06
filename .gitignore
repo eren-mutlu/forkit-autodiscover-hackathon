@@ -53,3 +53,6 @@ __pycache__/
 .pytest_cache/
 data/agents/
 /.prompt-pair-data/
+
+# MCP gate examples are tiny committed repositories, editor/registry folders included
+!examples/mcp-gate/**/.vscode/

@@ -38,7 +38,7 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _approve(root: Path, *ids: str) -> None:
-    _write(root / ".forkit" / "approvals.json", {"approvals": [
+    _write(root / ".autodiscover" / "approvals.json", {"approvals": [
         {"approval_id": f"appr-{i}", "passport_id": pid, "status": "approved"} for i, pid in enumerate(ids)
     ]})
 
@@ -67,7 +67,7 @@ def test_unapproved_server_fails_and_committed_approval_passes(repo: Path) -> No
 
 def test_pending_approval_still_fails(repo: Path) -> None:
     pid = cli.run_scan(repo=repo)["tools"][0]["passport_id"]
-    _write(repo / ".forkit" / "approvals.json",
+    _write(repo / ".autodiscover" / "approvals.json",
            {"approvals": [{"approval_id": "a", "passport_id": pid, "status": "pending"}]})
     tools = {t["passport_id"]: t for t in cli.run_scan(repo=repo)["tools"]}
     assert tools[pid]["approval"] == "pending"
@@ -145,3 +145,12 @@ def test_module_entry_point_runs(repo: Path) -> None:
                           cwd=ROOT, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT)})
     assert proc.returncode == 1
     assert "github-mcp" in proc.stdout and FAKE_SECRET not in proc.stdout
+
+
+def test_gate_examples_used_by_the_github_action() -> None:
+    approved = cli.run_scan(repo=ROOT / "examples" / "mcp-gate" / "approved")
+    assert cli.gate(approved) == (True, [])
+    unapproved = cli.run_scan(repo=ROOT / "examples" / "mcp-gate" / "unapproved")
+    passed, reasons = cli.gate(unapproved)
+    assert not passed and "postgres-mcp" in reasons[0]
+    assert "FAKE_ci_pass" not in cli.safe_render(unapproved, "json", passed, reasons)

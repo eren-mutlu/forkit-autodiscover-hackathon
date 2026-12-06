@@ -1,0 +1,15 @@
+{
+  "_comment": "Approval records for the MCP servers committed to this repository, joined by passport_id. Run `python -m autodiscover scan --repo .` to see each server's ID.",
+  "approvals": [
+    {
+      "approval_id": "appr-ci-0001",
+      "passport_id": "6bca5df8a43efff2e14c7ea6e7ac683d4b720116fc7a901b3685aa86a605d209",
+      "tool_name": "filesystem-mcp",
+      "source_path": ".cursor/mcp.json",
+      "status": "approved",
+      "approved_actions": ["fs.read_file", "fs.list_directory"],
+      "approved_by": "example-security-reviewer",
+      "approved_at": "2026-12-06T00:00:00Z"
+    }
+  ]
+}

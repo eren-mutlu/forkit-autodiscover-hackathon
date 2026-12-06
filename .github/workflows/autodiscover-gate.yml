@@ -1,0 +1,43 @@
+name: AutoDiscover MCP gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: MCP gate (example repositories)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Self-test of the action in this repository. In your own repository use:
+      #   - uses: eren-mutlu/forkit-autodiscover-hackathon@main
+      - name: Approved server passes
+        uses: ./
+        with:
+          path: examples/mcp-gate/approved
+
+      - name: Unapproved server fails
+        id: unapproved
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/mcp-gate/unapproved
+
+      - name: Check the unapproved run was blocked
+        env:
+          OUTCOME: ${{ steps.unapproved.outcome }}
+        run: |
+          if [ "$OUTCOME" != "failure" ]; then
+            echo "The gate let an unapproved MCP server through." >&2
+            exit 1
+          fi
+          echo "The unapproved MCP server was blocked, as expected."

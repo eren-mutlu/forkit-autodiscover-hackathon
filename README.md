@@ -28,9 +28,9 @@ going. This repository is where that continues.
 | Status | |
 |---|---|
 | **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf and Codex, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
-| **Quality** | 567 tests (175 for AutoDiscover itself), ruff and CI on every push |
-| **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI |
-| **Next** | A GitHub Action that blocks unapproved MCP servers in pull requests, and a CycloneDX AI-BOM export |
+| **Quality** | 568 tests (176 for AutoDiscover itself), ruff and CI on every push |
+| **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI, and a [GitHub Action](#block-unapproved-mcp-servers-in-pull-requests-github-action) that blocks unapproved MCP servers in pull requests |
+| **Next** | A CycloneDX AI-BOM export |
 
 Built by our team with teammate [Udan M](https://github.com/UdanM), on top of
 [Forkit Core](https://github.com/Forkit-Dev-Core/Forkit_Dev). Passport IDs come from Forkit Core's own
@@ -289,7 +289,7 @@ Requires Python 3.10+. Run everything from the repository root.
 ```bash
 pip install -e ".[dev]" -r requirements.txt
 
-# Full test suite (567 tests, about 30 seconds)
+# Full test suite (568 tests, about 30 seconds)
 python -m pytest -q
 
 # Live demo (or double-click "Start AutoDiscover.cmd" on Windows, ./start-autodiscover.sh elsewhere)
@@ -316,9 +316,37 @@ python -m autodiscover scan --local --include-clients --fail-on never
 
 Every tool gets the same passport ID as in the app. In `--repo` mode the ID is built from the config's path inside the
 repository, so it is the same on every checkout and CI runner, and approvals can be committed next to the configs in
-`.forkit/approvals.json`. The command exits with `1` when the gate fails: by default when any MCP server is not
+`.autodiscover/approvals.json`. The command exits with `1` when the gate fails: by default when any MCP server is not
 approved, or with `--fail-on high` (or `critical`, `medium`, `low`) on rule findings at that severity or above. The
 output is leak-scanned against the raw secret values of the scanned configs before it is printed.
+
+### Block unapproved MCP servers in pull requests (GitHub Action)
+
+Developers add MCP servers to a repository by committing `.vscode/mcp.json`, `.cursor/mcp.json` or `.mcp.json`. This
+action scans them on every pull request and fails the check when a server has no approval, so a new tool can't reach
+`main` without someone signing off. The job summary lists each server, its rule findings and the passport ID to approve.
+
+```yaml
+# .github/workflows/mcp-gate.yml in your repository
+name: MCP gate
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  mcp-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: eren-mutlu/forkit-autodiscover-hackathon@main
+        with:
+          fail-on: unapproved   # or critical / high / medium / low / never
+```
+
+To approve a server, add its passport ID to `.autodiscover/approvals.json` in the same repository (see
+[`examples/mcp-gate/`](examples/mcp-gate/)). The ID only changes if the server's name, command or config file
+changes, so editing its arguments later is drift on the same passport, not a new tool. This repository runs the
+action on itself in [`autodiscover-gate.yml`](.github/workflows/autodiscover-gate.yml): the approved example passes
+and the unapproved one is blocked.
 
 ### Acceptance tests
 
