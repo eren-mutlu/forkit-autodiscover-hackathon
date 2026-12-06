@@ -28,8 +28,9 @@ going. This repository is where that continues.
 | Status | |
 |---|---|
 | **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf and Codex, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
-| **Quality** | 556 tests (164 for AutoDiscover itself), ruff and CI on every push |
-| **Next** | A headless `scan` command for scripts and CI, a GitHub Action that blocks unapproved MCP servers in pull requests, and a CycloneDX AI-BOM export |
+| **Quality** | 567 tests (175 for AutoDiscover itself), ruff and CI on every push |
+| **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI |
+| **Next** | A GitHub Action that blocks unapproved MCP servers in pull requests, and a CycloneDX AI-BOM export |
 
 Built by our team with teammate [Udan M](https://github.com/UdanM), on top of
 [Forkit Core](https://github.com/Forkit-Dev-Core/Forkit_Dev). Passport IDs come from Forkit Core's own
@@ -288,7 +289,7 @@ Requires Python 3.10+. Run everything from the repository root.
 ```bash
 pip install -e ".[dev]" -r requirements.txt
 
-# Full test suite (556 tests, about 30 seconds)
+# Full test suite (567 tests, about 30 seconds)
 python -m pytest -q
 
 # Live demo (or double-click "Start AutoDiscover.cmd" on Windows, ./start-autodiscover.sh elsewhere)
@@ -297,6 +298,27 @@ streamlit run app.py
 
 > Only want the demo? `pip install -r requirements.txt` is enough to run `streamlit run app.py` and the
 > AutoDiscover tests; the `.[dev]` extras are needed for the rest of Forkit Core's suite.
+
+### Scan from the command line (no Streamlit)
+
+The same discovery, identity and rules run headless, for scripts and CI. The scan is read-only and writes no registry.
+
+```bash
+# MCP configs committed to a repository (.vscode/mcp.json, .cursor/mcp.json, .mcp.json, .codex/config.toml)
+python -m autodiscover scan --repo path/to/repo
+
+# Explicit config files, as JSON
+python -m autodiscover scan --config fixtures/claude_desktop_config.json --approvals fixtures/approvals.json --format json
+
+# This computer, including installed AI CLIs, apps and editor extensions
+python -m autodiscover scan --local --include-clients --fail-on never
+```
+
+Every tool gets the same passport ID as in the app. In `--repo` mode the ID is built from the config's path inside the
+repository, so it is the same on every checkout and CI runner, and approvals can be committed next to the configs in
+`.forkit/approvals.json`. The command exits with `1` when the gate fails: by default when any MCP server is not
+approved, or with `--fail-on high` (or `critical`, `medium`, `low`) on rule findings at that severity or above. The
+output is leak-scanned against the raw secret values of the scanned configs before it is printed.
 
 ### Acceptance tests
 

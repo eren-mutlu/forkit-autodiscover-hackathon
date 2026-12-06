@@ -1,0 +1,328 @@
+"""
+AutoDiscover command line
+=========================
+
+A headless, read-only scan for scripts and CI::
+
+    python -m autodiscover scan --repo .                  # MCP configs committed to a repository
+    python -m autodiscover scan --config path/to/mcp.json # explicit config files
+    python -m autodiscover scan --local --include-clients # this machine (same as the app's real mode)
+
+It prints every tool with its passport ID, its approval state and the
+policy-as-code findings, as text, JSON or Markdown. Nothing is written to a
+registry: the scan is stateless, so it is safe to run on every pull request.
+
+Exit codes: 0 when the gate passes, 1 when it fails (see ``--fail-on``),
+2 on a usage or input error (bad policy file, unreadable approvals).
+
+Guardrails are the engine's: secrets are redacted before anything is hashed,
+unknown facts stay UNKNOWN, and the output is leak-scanned against the raw
+secret values of the scanned configs before it is printed (fail closed).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from .engine import (
+    _WORKSPACE_CONFIGS,
+    PASSPORT_EXPORT_FIELDS,
+    PASSPORT_TYPE,
+    SEVERITIES,
+    UNKNOWN,
+    _approval_state,
+    _candidates_from_location,
+    _leak_kinds,
+    _load_config,
+    _safe_error,
+    discover_tools,
+    evaluate_policies,
+    load_policies,
+    raw_secret_values_from_configs,
+    scan_local_machine,
+)
+
+TOOL_HOME = Path(__file__).resolve().parents[1]
+DEFAULT_POLICIES = TOOL_HOME / "fixtures" / "policies.json"
+REPO_APPROVALS = PurePosixPath(".forkit", "approvals.json")
+FAIL_ON = ("unapproved", "critical", "high", "medium", "low", "never")
+OUTPUT_FIELDS = (*PASSPORT_EXPORT_FIELDS[:5], "command", *PASSPORT_EXPORT_FIELDS[5:12])
+
+__all__ = ["scan_repository", "run_scan", "gate", "render_text", "render_markdown", "main"]
+
+
+class InputError(Exception):
+    """Bad input the user can fix (exit code 2)."""
+
+
+# ── Discovery ──────────────────────────────────────────────────────────────────
+
+def scan_repository(repo: str | Path) -> dict[str, Any]:
+    """Project-level MCP configs committed to a repository.
+
+    ``source_path`` is the config's path relative to the repository root (for
+    example ``.cursor/mcp.json``), so passport IDs are the same on every
+    checkout, laptop and CI runner, and approvals can be committed next to them.
+    """
+    root = Path(repo)
+    if not root.is_dir():
+        raise InputError(f"--repo is not a folder: {repo}")
+    locations: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
+    paths: list[Path] = []
+    for client, parts in _WORKSPACE_CONFIGS:
+        label = "/".join(parts)
+        path = root.joinpath(*parts)
+        row: dict[str, Any] = {"client": client, "location": label, "status": "missing", "servers": 0, "error": None}
+        try:
+            if path.is_file():
+                found = _candidates_from_location(_load_config(path), label, client, None)
+                candidates += found
+                paths.append(path)
+                row.update(status="found", servers=len(found))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            row.update(status="invalid_json", error=_safe_error(exc))
+        except OSError as exc:
+            row.update(status="unreadable", error=_safe_error(exc))
+        except ValueError as exc:
+            row.update(status="invalid_format", error=str(exc))
+        locations.append(row)
+    return {"locations": locations, "candidates": candidates, "config_paths": paths}
+
+
+def _load_approvals(path: Path | None) -> list[dict[str, Any]]:
+    if path is None or not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise InputError(f"cannot read approvals file {path.name}: {_safe_error(exc)}") from exc
+    approvals = data.get("approvals") if isinstance(data, dict) else None
+    if not isinstance(approvals, list):
+        raise InputError(f"approvals file {path.name} must contain an 'approvals' list")
+    return [a for a in approvals if isinstance(a, dict)]
+
+
+def run_scan(
+    repo: str | Path | None = None,
+    configs: list[str | Path] | None = None,
+    local: bool = False,
+    include_clients: bool = False,
+    approvals_path: str | Path | None = None,
+    policies_path: str | Path | None = None,
+    base_dir: str | Path = ".",
+) -> dict[str, Any]:
+    """Run a stateless scan and return a metadata-only report (nothing is written)."""
+    if not (repo or configs or local):
+        raise InputError("nothing to scan: give --repo, --config or --local")
+    try:
+        rules = [r for r in load_policies(policies_path or DEFAULT_POLICIES) if r["applies_to"] == "passport"]
+    except (OSError, ValueError) as exc:
+        raise InputError(f"invalid policy file: {exc}") from exc
+
+    candidates: list[dict[str, Any]] = []
+    locations: list[dict[str, Any]] = []
+    raw_paths: list[Path] = []
+    if repo:
+        found = scan_repository(repo)
+        candidates += found["candidates"]
+        locations += found["locations"]
+        raw_paths += found["config_paths"]
+        if approvals_path is None and (Path(repo) / REPO_APPROVALS).exists():
+            approvals_path = Path(repo) / REPO_APPROVALS
+    if configs:
+        missing = [str(c) for c in configs if not Path(c).is_file()]
+        if missing:
+            raise InputError(f"config file not found: {', '.join(missing)}")
+        try:
+            candidates += discover_tools(list(configs), base_dir)
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+            raise InputError(f"cannot parse config: {_safe_error(exc)}") from exc
+        locations += [{"client": UNKNOWN, "location": str(c), "status": "found", "error": None} for c in configs]
+        raw_paths += [Path(c) for c in configs]
+    if local:
+        summary = scan_local_machine()
+        candidates += summary["candidates"]
+        locations += summary["locations"]
+        if include_clients:
+            from .installed import scan_installed_clients
+            candidates += scan_installed_clients()["candidates"]
+
+    approvals = _load_approvals(Path(approvals_path) if approvals_path else None)
+    findings = evaluate_policies(rules, candidates, {}, approvals)
+    tools = []
+    for cand in sorted(candidates, key=lambda c: (c["source_path"], c["tool_name"], c["passport_id"])):
+        state, approval_id = _approval_state(cand["passport_id"], approvals)
+        tool = {k: cand.get(k, UNKNOWN) for k in OUTPUT_FIELDS if k != "minted_at"}
+        tool["approval"] = state
+        tool["approval_id"] = approval_id or UNKNOWN
+        tool["policy_findings"] = [
+            {k: f[k] for k in ("rule_id", "severity", "title", "evidence")}
+            for f in findings if f["passport_id"] == cand["passport_id"]
+        ]
+        tools.append(tool)
+    report = {
+        "schema": "autodiscover.scan/v1",
+        "approvals_file": Path(approvals_path).name if approvals_path else None,
+        "locations": [{k: loc.get(k) for k in ("client", "location", "status", "error")} for loc in locations],
+        "summary": {
+            "tools": len(tools),
+            "mcp_servers": sum(t["passport_type"] == PASSPORT_TYPE for t in tools),
+            "approved": sum(t["approval"] == "approved" for t in tools),
+            "unapproved": sum(t["approval"] != "approved" for t in tools),
+            "findings": {s: sum(f["severity"] == s for t in tools for f in t["policy_findings"]) for s in SEVERITIES},
+        },
+        "tools": tools,
+    }
+    report["_raw_secret_values"] = raw_secret_values_from_configs(raw_paths)
+    return report
+
+
+# ── Gate ───────────────────────────────────────────────────────────────────────
+
+def gate(report: dict[str, Any], fail_on: str = "unapproved") -> tuple[bool, list[str]]:
+    """Return (passed, reasons). ``unapproved`` fails on any MCP server that is not
+    approved; a severity fails on any finding at that severity or above."""
+    if fail_on == "never":
+        return True, []
+    reasons: list[str] = []
+    if fail_on == "unapproved":
+        for t in report["tools"]:
+            if t["passport_type"] == PASSPORT_TYPE and t["approval"] != "approved":
+                reasons.append(f"{t['tool_name']} in {t['source_path']} is {t['approval'].upper()} "
+                               f"(passport {t['passport_id']})")
+        return not reasons, reasons
+    order = sorted(SEVERITIES, key=SEVERITIES.index, reverse=True)  # critical first
+    blocking = set(order[: order.index(fail_on) + 1])
+    for t in report["tools"]:
+        for f in t["policy_findings"]:
+            if f["severity"] in blocking:
+                reasons.append(f"{f['rule_id']} {f['severity'].upper()} on {t['tool_name']} "
+                               f"in {t['source_path']}: {f['title']}")
+    return not reasons, reasons
+
+
+# ── Rendering ──────────────────────────────────────────────────────────────────
+
+def render_text(report: dict[str, Any], passed: bool, reasons: list[str]) -> str:
+    s = report["summary"]
+    lines = [f"AutoDiscover scan: {s['tools']} tool(s), {s['approved']} approved, {s['unapproved']} not approved", ""]
+    for t in report["tools"]:
+        rules = ", ".join(f"{f['rule_id']}:{f['severity']}" for f in t["policy_findings"]) or "none"
+        lines += [
+            f"{t['tool_name']}  [{t['approval'].upper()}]",
+            f"  passport  {t['passport_id']}",
+            f"  config    {t['source_path']} ({t['client']})",
+            f"  command   {t['command']}   access {t['access_mode']}",
+            f"  rules     {rules}",
+        ]
+    if not report["tools"]:
+        lines.append("No MCP servers found.")
+    lines += ["", "PASS" if passed else "FAIL"] + [f"  - {r}" for r in reasons]
+    return "\n".join(lines) + "\n"
+
+
+def _md(value: Any) -> str:
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
+def render_markdown(report: dict[str, Any], passed: bool, reasons: list[str]) -> str:
+    s = report["summary"]
+    status = "Passed" if passed else "Failed"
+    out = [
+        f"## AutoDiscover: {status}",
+        "",
+        f"{s['tools']} tool(s) found, **{s['approved']} approved**, **{s['unapproved']} not approved**.",
+        "",
+    ]
+    if reasons:
+        out += ["**Why it failed**", ""] + [f"- {_md(r)}" for r in reasons] + [""]
+    if report["tools"]:
+        out += ["| Tool | Config | Approval | Access | Rules | Passport ID |", "|---|---|---|---|---|---|"]
+        for t in report["tools"]:
+            rules = ", ".join(f"{f['rule_id']} {f['severity']}" for f in t["policy_findings"]) or "none"
+            out.append(f"| {_md(t['tool_name'])} | `{_md(t['source_path'])}` | {t['approval'].upper()} | "
+                       f"{_md(t['access_mode'])} | {rules} | `{t['passport_id'][:16]}…` |")
+        out.append("")
+    if not passed and any(t["approval"] != "approved" for t in report["tools"]):
+        out += [
+            "To approve a tool, add a record with its full passport ID to `.forkit/approvals.json` "
+            "(see the scan's JSON output for the IDs).",
+            "",
+        ]
+    return "\n".join(out) + "\n"
+
+
+def _public(report: dict[str, Any], passed: bool, reasons: list[str]) -> dict[str, Any]:
+    out = {k: v for k, v in report.items() if not k.startswith("_")}
+    out["gate"] = {"passed": passed, "reasons": reasons}
+    return out
+
+
+def render(report: dict[str, Any], fmt: str, passed: bool, reasons: list[str]) -> str:
+    if fmt == "json":
+        return json.dumps(_public(report, passed, reasons), indent=2, sort_keys=True) + "\n"
+    if fmt == "markdown":
+        return render_markdown(report, passed, reasons)
+    return render_text(report, passed, reasons)
+
+
+def safe_render(report: dict[str, Any], fmt: str, passed: bool, reasons: list[str]) -> str:
+    """Render, then leak-scan against the scanned configs' raw secret values. Fail closed."""
+    text = render(report, fmt, passed, reasons)
+    leaks = _leak_kinds(text, report.get("_raw_secret_values", []))
+    if leaks:
+        raise RuntimeError(f"output blocked: secret scan found {', '.join(sorted(set(leaks)))}")
+    return text
+
+
+# ── Entry point ────────────────────────────────────────────────────────────────
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m autodiscover",
+                                     description="AutoDiscover: find AI tools and check them against your rules.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    scan = sub.add_parser("scan", help="scan MCP configs (read-only, writes no registry)")
+    scan.add_argument("--repo", help="repository folder: scans .vscode/mcp.json, .cursor/mcp.json, .mcp.json, "
+                                     ".codex/config.toml")
+    scan.add_argument("--config", action="append", default=[], help="an MCP config file (repeatable)")
+    scan.add_argument("--local", action="store_true", help="scan this machine's AI clients' configs")
+    scan.add_argument("--include-clients", action="store_true", help="with --local: also list installed AI "
+                                                                       "CLIs, apps and editor extensions")
+    scan.add_argument("--approvals", help=f"approvals JSON (default with --repo: <repo>/{REPO_APPROVALS})")
+    scan.add_argument("--policies", help="policy-as-code JSON (default: the bundled fixtures/policies.json)")
+    scan.add_argument("--format", choices=("text", "json", "markdown"), default="text")
+    scan.add_argument("--output", help="also write the report to this file")
+    scan.add_argument("--summary-file", help="append a Markdown summary to this file (e.g. $GITHUB_STEP_SUMMARY)")
+    scan.add_argument("--fail-on", choices=FAIL_ON, default="unapproved",
+                      help="unapproved (default): fail if any MCP server is not approved; a severity: fail on "
+                           "findings at or above it; never: always exit 0")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        report = run_scan(repo=args.repo, configs=args.config, local=args.local,
+                          include_clients=args.include_clients, approvals_path=args.approvals,
+                          policies_path=args.policies)
+        passed, reasons = gate(report, args.fail_on)
+        text = safe_render(report, args.format, passed, reasons)
+        summary = safe_render(report, "markdown", passed, reasons) if args.summary_file else None
+    except InputError as exc:
+        print(f"autodiscover: {exc}", file=sys.stderr)
+        return 2
+    except RuntimeError as exc:
+        print(f"autodiscover: {exc}", file=sys.stderr)
+        return 1
+    sys.stdout.write(text)
+    if args.output:
+        Path(args.output).write_text(text, encoding="utf-8")
+    if summary:
+        with open(args.summary_file, "a", encoding="utf-8") as fh:
+            fh.write(summary)
+    return 0 if passed else 1

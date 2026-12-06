@@ -1,0 +1,147 @@
+"""Headless scan command (python -m autodiscover scan)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from src import cli
+from src.engine import derive_passport_id
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "fixtures"
+FAKE_SECRET = "FAKE_repo_token_DO_NOT_USE_42"
+
+
+def _write(path: Path, data: dict) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+@pytest.fixture()
+def repo(tmp_path: Path) -> Path:
+    root = tmp_path / "some-checkout"
+    _write(root / ".cursor" / "mcp.json", {"mcpServers": {
+        "github-mcp": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"],
+                       "env": {"GITHUB_TOKEN": FAKE_SECRET}},
+    }})
+    _write(root / ".vscode" / "mcp.json", {"servers": {
+        "docs-mcp": {"command": "uvx", "args": ["mcp-server-fetch"]},
+    }})
+    return root
+
+
+def _approve(root: Path, *ids: str) -> None:
+    _write(root / ".forkit" / "approvals.json", {"approvals": [
+        {"approval_id": f"appr-{i}", "passport_id": pid, "status": "approved"} for i, pid in enumerate(ids)
+    ]})
+
+
+def test_repo_scan_ids_are_relative_and_checkout_independent(repo: Path, tmp_path: Path) -> None:
+    report = cli.run_scan(repo=repo)
+    by_name = {t["tool_name"]: t for t in report["tools"]}
+    assert by_name["github-mcp"]["source_path"] == ".cursor/mcp.json"
+    assert by_name["github-mcp"]["passport_id"] == derive_passport_id(".cursor/mcp.json", "github-mcp", "npx")
+    moved = tmp_path / "elsewhere" / "other-name"
+    moved.parent.mkdir()
+    repo.rename(moved)
+    again = {t["tool_name"]: t["passport_id"] for t in cli.run_scan(repo=moved)["tools"]}
+    assert again == {n: t["passport_id"] for n, t in by_name.items()}
+
+
+def test_unapproved_server_fails_and_committed_approval_passes(repo: Path) -> None:
+    report = cli.run_scan(repo=repo)
+    passed, reasons = cli.gate(report)
+    assert not passed and len(reasons) == 2 and all("MISSING" in r for r in reasons)
+    _approve(repo, *(t["passport_id"] for t in report["tools"]))
+    report = cli.run_scan(repo=repo)
+    assert report["approvals_file"] == "approvals.json"
+    assert cli.gate(report) == (True, [])
+
+
+def test_pending_approval_still_fails(repo: Path) -> None:
+    pid = cli.run_scan(repo=repo)["tools"][0]["passport_id"]
+    _write(repo / ".forkit" / "approvals.json",
+           {"approvals": [{"approval_id": "a", "passport_id": pid, "status": "pending"}]})
+    tools = {t["passport_id"]: t for t in cli.run_scan(repo=repo)["tools"]}
+    assert tools[pid]["approval"] == "pending"
+    assert not cli.gate(cli.run_scan(repo=repo))[0]
+
+
+def test_fixture_ids_match_the_app(tmp_path: Path) -> None:
+    report = cli.run_scan(configs=[FIXTURES / "claude_desktop_config.json", FIXTURES / "cursor_mcp.json"],
+                          approvals_path=FIXTURES / "approvals.json", base_dir=ROOT)
+    approvals = json.loads((FIXTURES / "approvals.json").read_text())["approvals"]
+    states = {t["passport_id"]: t["approval"] for t in report["tools"]}
+    assert states[approvals[0]["passport_id"]] == "approved"
+    assert states[approvals[1]["passport_id"]] == "pending"
+    assert sorted(states.values()) == ["approved", "missing", "pending"]
+
+
+def test_severity_gate_and_never(repo: Path) -> None:
+    report = cli.run_scan(repo=repo)
+    _approve(repo, *(t["passport_id"] for t in report["tools"]))
+    report = cli.run_scan(repo=repo)
+    assert cli.gate(report, "high")[0]           # no database server, so no POL-001
+    passed, reasons = cli.gate(report, "medium")  # owner not attested
+    assert not passed and all("POL-003" in r for r in reasons)
+    assert not cli.gate(report, "low")[0]
+    assert cli.gate(cli.run_scan(repo=repo), "never") == (True, [])
+
+
+def test_output_is_metadata_only_in_every_format(repo: Path) -> None:
+    report = cli.run_scan(repo=repo)
+    passed, reasons = cli.gate(report)
+    for fmt in ("text", "json", "markdown"):
+        out = cli.safe_render(report, fmt, passed, reasons)
+        assert FAKE_SECRET not in out
+    data = json.loads(cli.safe_render(report, "json", passed, reasons))
+    assert data["gate"]["passed"] is False
+    assert "_raw_secret_values" not in data
+    assert data["tools"][0]["owner"] == "UNKNOWN"
+
+
+def test_leak_scan_blocks_output(repo: Path) -> None:
+    report = cli.run_scan(repo=repo)
+    report["tools"][0]["command"] = FAKE_SECRET  # simulate a redaction bug
+    with pytest.raises(RuntimeError, match="secret scan"):
+        cli.safe_render(report, "json", True, [])
+
+
+def test_main_exit_codes_and_summary_file(repo: Path, tmp_path: Path, capsys) -> None:
+    summary = tmp_path / "summary.md"
+    assert cli.main(["scan", "--repo", str(repo), "--summary-file", str(summary)]) == 1
+    assert "## AutoDiscover: Failed" in summary.read_text()
+    capsys.readouterr()
+    assert cli.main(["scan", "--repo", str(repo), "--fail-on", "never", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["gate"]["passed"] is True
+    assert cli.main(["scan"]) == 2
+    assert cli.main(["scan", "--config", str(tmp_path / "missing.json")]) == 2
+    bad = _write(tmp_path / "bad_policies.json", {"rules": [{"rule_id": "X"}]})
+    assert cli.main(["scan", "--repo", str(repo), "--policies", str(bad)]) == 2
+
+
+def test_empty_repo_passes(tmp_path: Path) -> None:
+    report = cli.run_scan(repo=tmp_path)
+    assert report["tools"] == [] and cli.gate(report) == (True, [])
+    assert "No MCP servers found." in cli.render_text(report, True, [])
+
+
+def test_invalid_config_is_reported_not_raised(repo: Path) -> None:
+    (repo / ".mcp.json").write_text("{ not json", encoding="utf-8")
+    report = cli.run_scan(repo=repo)
+    row = next(r for r in report["locations"] if r["location"] == ".mcp.json")
+    assert row["status"] == "invalid_json"
+
+
+def test_module_entry_point_runs(repo: Path) -> None:
+    proc = subprocess.run([sys.executable, "-m", "autodiscover", "scan", "--repo", str(repo)],
+                          cwd=ROOT, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT)})
+    assert proc.returncode == 1
+    assert "github-mcp" in proc.stdout and FAKE_SECRET not in proc.stdout
