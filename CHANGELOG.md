@@ -1,11 +1,59 @@
 # Changelog
 
-All notable changes to `forkit-core` will be documented here.
+This repository holds two things: **AutoDiscover** (the app and scanner, documented in the [README](README.md)) and
+the upstream **Forkit Core** library it is built on. Their changes are listed separately.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
-This project uses [Semantic Versioning](https://semver.org/).
 
 ---
+
+# AutoDiscover
+
+## [0.2.0] — 2026-12-06 · first update after the hackathon
+
+Release notes: [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
+
+### Added
+
+- **Headless scan.** `python -m autodiscover scan` runs discovery, identity and policy-as-code without Streamlit,
+  on a repository's committed MCP configs (`--repo`), explicit files (`--config`) or this machine (`--local`,
+  `--include-clients`). Text, JSON, Markdown or CycloneDX output, read-only, writes no registry. Exits `1` when an
+  MCP server is not approved, or on findings at the `--fail-on` severity.
+- **GitHub Action: MCP gate.** `uses: eren-mutlu/forkit-autodiscover-hackathon@main` fails a pull request that adds
+  an unapproved MCP server to `.vscode/mcp.json`, `.cursor/mcp.json`, `.mcp.json` or `.codex/config.toml`, and
+  writes a job summary with each server's passport ID. Approvals live in `.autodiscover/approvals.json`. The
+  action is self-tested on two example repositories in `autodiscover-gate.yml`.
+- **CycloneDX 1.6 AI-BOM export.** `--format cyclonedx` (and the action's `aibom` output). One component per tool
+  with its passport ID as `bom-ref`, no guessed facts, validated against the official schema.
+- Repository-mode passport IDs use the config's path inside the repository, so they are identical on every
+  checkout and CI runner.
+
+### Changed
+
+- AutoDiscover is now the repository's front-page README, with a post-hackathon status section and screenshots
+  of the current UI. The upstream Forkit Core README moved to `docs/FORKIT_CORE_README.md`;
+  `AUTODISCOVER_README.md` points to the new location.
+
+### Security
+
+- Every CLI and action output (text, JSON, Markdown, CycloneDX) is leak-scanned against the raw secret values of
+  the scanned configs before it is printed or written, and blocked if anything matches.
+
+## [0.1.0-hackathon] — 2026-11-22 · as pitched
+
+The version presented at the Forkit AI Hackathon (commit `b4d22e9`): discovery of MCP servers and installed AI
+clients with secrets redacted, deterministic passports on Forkit Core's `compute_id`, config drift, policy-as-code
+(`POL-001`…`POL-019`), consent-gated event linking and incidents, the provenance map, the activity timeline with
+log checkpoints, the audit ZIP and append-only Git archive, live capture of agent runs, Ask Forkit, and the
+prompt injection comparison. Merged with our teammate's
+[forkit-agent-audit](https://github.com/UdanM/forkit-agent-audit).
+
+---
+
+# Forkit Core (upstream)
+
+All notable changes to `forkit-core` will be documented here.
+This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
