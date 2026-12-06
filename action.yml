@@ -26,6 +26,9 @@ outputs:
   report:
     description: Path to the JSON report (metadata only, leak-scanned).
     value: ${{ steps.scan.outputs.report }}
+  aibom:
+    description: Path to a CycloneDX 1.6 AI-BOM of the MCP servers found.
+    value: ${{ steps.scan.outputs.aibom }}
 
 runs:
   using: composite
@@ -50,7 +53,10 @@ runs:
         [ -n "$AD_APPROVALS" ] && args+=(--approvals "$(resolve "$AD_APPROVALS")")
         [ -n "$AD_POLICIES" ] && args+=(--policies "$(resolve "$AD_POLICIES")")
         report="$RUNNER_TEMP/autodiscover-report.json"
+        aibom="$RUNNER_TEMP/autodiscover-aibom.cdx.json"
         echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "aibom=$aibom" >> "$GITHUB_OUTPUT"
+        python -m autodiscover "${args[@]}" --format cyclonedx --fail-on never --output "$aibom" > /dev/null
         status=0
         python -m autodiscover "${args[@]}" --output "$report" --summary-file "$GITHUB_STEP_SUMMARY" > /dev/null || status=$?
         python -m autodiscover "${args[@]}" --format text || true

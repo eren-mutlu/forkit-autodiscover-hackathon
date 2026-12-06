@@ -60,6 +60,7 @@ all = [
 dev = [
   "pytest>=7.0",
   "pytest-cov",
+  "jsonschema>=4.18",  # AutoDiscover AI-BOM schema test
   "ruff",
   "mypy",
   "hatch",

@@ -9,7 +9,7 @@ A headless, read-only scan for scripts and CI::
     python -m autodiscover scan --local --include-clients # this machine (same as the app's real mode)
 
 It prints every tool with its passport ID, its approval state and the
-policy-as-code findings, as text, JSON or Markdown. Nothing is written to a
+policy-as-code findings, as text, JSON, Markdown or a CycloneDX 1.6 AI-BOM. Nothing is written to a
 registry: the scan is stateless, so it is safe to run on every pull request.
 
 Exit codes: 0 when the gate passes, 1 when it fails (see ``--fail-on``),
@@ -268,6 +268,9 @@ def render(report: dict[str, Any], fmt: str, passed: bool, reasons: list[str]) -
         return json.dumps(_public(report, passed, reasons), indent=2, sort_keys=True) + "\n"
     if fmt == "markdown":
         return render_markdown(report, passed, reasons)
+    if fmt == "cyclonedx":
+        from .aibom import build_cyclonedx
+        return json.dumps(build_cyclonedx(report), indent=2) + "\n"
     return render_text(report, passed, reasons)
 
 
@@ -295,7 +298,8 @@ def build_parser() -> argparse.ArgumentParser:
                                                                        "CLIs, apps and editor extensions")
     scan.add_argument("--approvals", help=f"approvals JSON (default with --repo: <repo>/{REPO_APPROVALS})")
     scan.add_argument("--policies", help="policy-as-code JSON (default: the bundled fixtures/policies.json)")
-    scan.add_argument("--format", choices=("text", "json", "markdown"), default="text")
+    scan.add_argument("--format", choices=("text", "json", "markdown", "cyclonedx"), default="text",
+                      help="cyclonedx: a CycloneDX 1.6 AI-BOM of the tools found")
     scan.add_argument("--output", help="also write the report to this file")
     scan.add_argument("--summary-file", help="append a Markdown summary to this file (e.g. $GITHUB_STEP_SUMMARY)")
     scan.add_argument("--fail-on", choices=FAIL_ON, default="unapproved",
