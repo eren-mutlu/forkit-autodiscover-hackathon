@@ -1,517 +1,510 @@
-# forkit-core
+# AutoDiscover: Zero-Touch AI Onboarding & Passports
 
-**Open-source AI passports with deterministic IDs and lineage.**
+[![CI](https://github.com/eren-mutlu/forkit-autodiscover-hackathon/actions/workflows/ci.yml/badge.svg)](https://github.com/eren-mutlu/forkit-autodiscover-hackathon/actions/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-Apache%202.0-3f7cc4)](LICENSE)
+[![python](https://img.shields.io/badge/python-3.10%2B-2b2f5c)](pyproject.toml)
+[![streamlit](https://img.shields.io/badge/streamlit-1.67-C25E3A)](requirements.txt)
+[![status](https://img.shields.io/badge/status-actively%20developed-2f7a4f)](#after-the-hackathon)
 
-Portable passports for AI models and agents: deterministic IDs, provenance links, artifact hashes, lineage records, and CI-friendly validation.
+**Find every AI tool on a machine, give each one a permanent ID card, and see what it did.**
 
-## Try it in 30 seconds
+AutoDiscover finds the AI tools configured or installed on a computer (MCP servers, AI CLIs, desktop apps and
+editor extensions), turns them into a **metadata-only inventory** with **stable passport IDs**, flags
+**config drift**, and links runtime events to passports **only with explicit consent**, recording missing
+approvals and out-of-expected-behavior incidents along the way. An **activity timeline** shows which agent
+run did what, who delegated it, and whether the activity log itself was rewritten.
 
-```bash
-git clone https://github.com/Forkit-Dev-Core/Forkit_Dev.git
-cd Forkit_Dev
-pip install -e .
+**[Try the hosted demo](https://forkit-autodiscover-hackathon.streamlit.app)** · [Quickstart](#quickstart) ·
+[Plain-words overview](docs/OVERVIEW.md) · [How it works](#core-philosophy)
 
-python examples/deterministic_identity_demo.py
-```
+![AutoDiscover: one passport per tool, UNKNOWN where the config is silent](docs/images/autodiscover/02-passports.png)
 
-Want the CLI flow instead?
+## After the hackathon
 
-```bash
-pip install -e ".[cli]"
-python scripts/generate_passport_template.py --passport-type model --output forkit-passport.json
-python scripts/validate_passport.py --path forkit-passport.json
-```
+AutoDiscover started as our team's entry to the **Forkit AI Hackathon** (November 2026), where we pitched it to the
+technical jury. The interest we got from the jurors convinced us to keep
+going. This repository is where that continues.
 
-Create and verify passports locally, then share reproducible examples with the community.
-
-AI models and agents often move across repos, tools, teams, and runtimes without stable identity, lineage, or verification. `forkit-core` gives them a local-first identity layer you can create, validate, and keep portable.
-
-Questions and contributor ideas are welcome in [GitHub Issues](https://github.com/Forkit-Dev-Core/Forkit_Dev/issues).
-
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-2f2a62.svg)](#install)
-[![Status](https://img.shields.io/badge/status-alpha-f49355.svg)](#current-scope)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-008190.svg)](#contributing)
-
-The deterministic identity demo checks these properties:
-
-- same stable passport inputs => same deterministic `passport_id`
-- changed artifact or creator => different `passport_id`
-
-Example output:
-
-```text
-Forkit deterministic passport demo
-
-same input               ddfd461f5fc78574c3244da346f64bf3b1d95e83e0dfe174209937f9d561bd0b
-same input again         ddfd461f5fc78574c3244da346f64bf3b1d95e83e0dfe174209937f9d561bd0b
-changed artifact         e271004e8f9e83d9e81f8f5d3d35736c4e4bf841d46d821d74b59e439d6f3cea
-changed creator          f78fb6bf1d7feee0fb2020753904b50a550f194a5f5664dff91b70601e31f0ac
-```
-
-The CLI flow above creates a starter `ModelPassport`, writes a deterministic `id` into `forkit-passport.json`, and verifies that the stored `id` still matches the schema-derived identity. No hosted service is required.
-
-## Why This Exists
-
-`forkit-core` makes the passport itself the durable boundary for AI identity.
-Instead of depending on one registry, one dashboard, or one runtime, you keep a
-portable document that can be created locally, reviewed in Git, validated in
-CI, synced across environments, and re-verified later without changing its
-identity.
-
-This repository is for teams that want:
-
-- deterministic `passport_id` derivation for models and agents
-- provenance links and artifact hashes that stay attached to the passport
-- lineage across base models, fine-tunes, and agents
-- local-first workflows that do not require a hosted control plane
-- a verification path that fits normal repository and CI practices
-
-## What This Is And Isn't
-
-What it is:
-
-- a deterministic identity contract for AI models and agents
-- a portable passport document with provenance, artifact hashes, and lineage
-- a local-first SDK, CLI, registry, and CI validation path
-
-What it is not:
-
-- a claim that the model is safe, legal, or approved
-- a hosted team governance product by itself
-- a replacement for model cards, SBOMs, or attestations
-
-`forkit-core` is meant to complement those artifacts by giving the model or agent
-itself a stable portable identity that other review and governance layers can
-join on.
-
-## Common Questions
-
-**Why not just use model cards?**
-
-Model cards are useful documentation, but they are not deterministic identity.
-`forkit-core` gives the passport a rebuildable `passport_id` that can be
-re-derived and verified locally.
-
-**Why not just use attestations or SBOMs?**
-
-Attestations and SBOMs are important evidence formats. `forkit-core` is the
-identity layer they can attach to. It focuses on stable identity, lineage, and
-portable provenance rather than replacing supply-chain evidence standards.
-
-**Does `forkit-core` verify that a claim is true?**
-
-It checks that the stored ID matches the passport's identity fields.
-Ownership and publication claims require evidence from the source and review.
-
-## Current Scope
-
-- Deterministic `ModelPassport` and `AgentPassport` records
-- Local JSON passports with a rebuildable SQLite index
-- Python SDK, CLI, validation scripts, and local HTTP service
-- GitHub CI validation for committed passport files
-- Framework adapters for LangGraph, LangChain, and OpenClaw
-- File-based Hugging Face model card export
-- A prototype browser UI with mock data under [`web/`](./web)
-
-Current maturity:
-
-- Alpha open-source core, but the identity contract and deterministic verification behavior are already stable enough to evaluate seriously
-- PyPI is not live yet
-- Self-hosted sync, adapters, and the mock browser UI are available for evaluation
-
-Public install path:
-
-```bash
-pip install "forkit-core @ git+https://github.com/Forkit-Dev-Core/Forkit_Dev.git"
-```
-
-## Primary and Advanced Paths
-
-| Goal | Maturity | Entry point |
+| Status | |
 |---|---|
-| Deterministic identity demo | Primary | `python examples/deterministic_identity_demo.py` |
-| Smallest end-to-end local registration flow | Primary | `python examples/sdk_quickstart.py` |
-| Register from YAML through the CLI | Primary | `forkit register model examples/register_model.yaml` |
-| Validate a committed passport in CI | Primary | [`publish/github-ci-demo/`](./publish/github-ci-demo/) |
-| Run the local HTTP service | Primary | `pip install -e ".[server]" && forkit serve --host 127.0.0.1 --port 8000` |
-| Try self-host sync between two local registries | Advanced | `python examples/self_host_sync_quickstart.py` |
-| Try the LangGraph adapter | Advanced | `python examples/langgraph_sync_quickstart.py` |
-| Try the LangChain adapter | Advanced | `python examples/langchain_sync_quickstart.py` |
-| Try the OpenClaw adapter | Advanced | `python examples/openclaw_quickstart.py` |
-| Explore the browser UI prototype | Early | `cd web && npm install && npm run dev` |
+| **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf and Codex, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
+| **Quality** | 556 tests (164 for AutoDiscover itself), ruff and CI on every push |
+| **Next** | A headless `scan` command for scripts and CI, a GitHub Action that blocks unapproved MCP servers in pull requests, and a CycloneDX AI-BOM export |
 
-## Forkit Core and Footprints
+Built by our team with teammate [Udan M](https://github.com/UdanM), on top of
+[Forkit Core](https://github.com/Forkit-Dev-Core/Forkit_Dev). Passport IDs come from Forkit Core's own
+`forkit.domain.identity.compute_id`, and hashing uses `forkit.domain.hashing.HashEngine`. The upstream Forkit
+Core README is kept in [`docs/FORKIT_CORE_README.md`](docs/FORKIT_CORE_README.md).
 
-Forkit Core provides the open-source passport engine. [Footprints](https://github.com/Forkit-Dev-Core/footprints) provides a local interface for discovery and passport workflows. Contributors worldwide can help with code, tests, documentation, accessible interfaces, and reproducible examples.
+> **Team merge.** This build combines our AutoDiscover with the best parts of our teammate's prototype,
+> [UdanM/forkit-agent-audit](https://github.com/UdanM/forkit-agent-audit): wider discovery, ambiguity-safe
+> linking, the activity timeline with observer evidence, the Git audit archive, the delegated-helper pilot,
+> Ask and the double-click launcher. See [Merged from forkit-agent-audit](#merged-from-forkit-agent-audit).
 
-## Identity Boundary
+> **Building something similar?** See [docs/MERGE_BRIEF.md](docs/MERGE_BRIEF.md).
 
-`forkit-core` uses the deterministic `passport_id` as the canonical
-portable identity for a passport.
 
-Applications that import or synchronize a passport must preserve its `passport_id`. Additional application identifiers belong in metadata.
+### In plain words
 
-## Install
+Companies now run many AI tools, and often nobody knows which ones are installed or what they did.
+AutoDiscover answers that, one tab at a time:
 
-Python 3.10+ is required. Node.js 20.19+ is only needed if you want to run the
-frontend prototype.
+1. **Discover.** It reads the AI tool settings already on a computer and lists every tool. Passwords and keys are removed first.
+2. **Identity.** Each tool gets a permanent ID card (a passport). Facts the settings don't state are marked UNKNOWN, never guessed.
+3. **Drift and rules.** If someone edits a tool's settings, the ID stays the same and the change is flagged for review. Company rules are checked automatically.
+4. **Linking.** Actions a tool takes are filed under its ID card, only with permission. Actions without approval, or outside what the tool may do, become incidents.
+5. **Map.** One page shows the whole chain, from settings file to ID card to action to incident.
+6. **Activity timeline.** Which agent run did what, which helper it delegated to, and whether the activity log is still the one that was saved. An action nobody can be tied to stays UNKNOWN.
+7. **Testing.** Two scripted agents get the same task. Compare what changes when the VM run also receives an unrelated instruction in a file.
 
-Install from this repository:
+Start it with a double-click on **`Start AutoDiscover.cmd`** (Windows) or `./start-autodiscover.sh` (macOS, Linux).
 
-```bash
-git clone https://github.com/Forkit-Dev-Core/Forkit_Dev.git
-cd Forkit_Dev
-pip install -e .
-```
+### What it looks like
 
-Optional extras:
+| Tools | Passports | Map | Activity timeline |
+|---|---|---|---|
+| ![Tools: tools found in two config files, secrets removed](docs/images/autodiscover/01-tools.png) | ![Passports: one passport per tool, UNKNOWN where the config is silent](docs/images/autodiscover/02-passports.png) | ![Map: config file, tool, passport, event and incident on one row](docs/images/autodiscover/05-map.png) | ![Activity timeline: which agent run did what, and who delegated it](docs/images/autodiscover/06-timeline.png) |
 
-```bash
-pip install -e ".[pydantic]"   # Pydantic v2 backend + JSON Schema
-pip install -e ".[cli]"        # Typer CLI + YAML input
-pip install -e ".[langchain]"  # LangChain adapter helpers
-pip install -e ".[langgraph]"  # LangGraph adapter helpers
-pip install -e ".[server]"     # FastAPI + Uvicorn local service
-pip install -e ".[postgres]"   # Postgres-backed sync receiver
-pip install -e ".[all]"        # all optional extras
-pip install -e ".[dev]"        # tests, linting, and development tooling
-```
+### What it does
 
-Python imports should use `forkit.*`. The legacy `forkit_core.*` namespace is
-kept as a compatibility shim in `v0.1.x`.
+| Capability | What it proves | Where |
+|---|---|---|
+| **Real local machine scan** | The same pipeline works on real Claude Desktop, Cursor and VS Code configs on Windows, macOS and Linux, read-only, with usernames masked as `~` and an isolated `data/local/` registry | sidebar mode switch · [details](#real-local-machine-mode) |
+| **Policy-as-code** | Declarative, allowlisted rules (`POL-001`…`POL-005`) flag unapproved databases, access-mode downgrades, missing attestation and unapproved writes, each with explicit evidence and no guessing | 02 badges, 03 panel · [details](#6-policy-as-code-guardrails) |
+| **Audit bundle** | A one-click ZIP with a tamper-evident `report_sha256`, passport-ID integrity checks, a secret scan that blocks the download on any leak, and `SHA256SUMS` | sidebar · [details](#7-one-click-compliance--audit-bundle) |
+| **Live agent capture** | Real agents (a scripted LangGraph agent on a real MCP file server, and an n8n workflow) run five scenarios, and every tool call is captured: locally by an MCP tap that also enforces read-only, in the cloud by a token-checked collector | sidebar "Live agents" · [details](#live-agents-captured-local-and-cloud-runs) |
+| **Provenance map** | Config → provenance hash → passport → events and incidents, drawn from live data as a row-by-row flow chart, with same-name tools visibly kept apart | 05 tab · [details](#8-visual-provenance--lifecycle-flow) |
 
-## Core Concepts
+### Added from our teammate's prototype
 
-- `passport_id`: deterministic SHA-256 identity derived from stable passport fields
-- `artifact_hash`: content fingerprint for a model artifact, agent bundle, or config material
-- `parent_hash`: hash-chain link to the parent artifact in a lineage
-- `base_model_id` and `parent_agent_id`: passport-ID lineage links for fine-tunes and forks
-- local registry: JSON source of truth with a rebuildable SQLite index
-- sync bridge: generic `GET /export` and `POST /sync/passports` contract that does not rewrite identity
+| Capability | What it proves | Where |
+|---|---|---|
+| **Wider discovery** | Claude Code (incl. per-project servers), Windsurf, Codex `config.toml`, VS Code Insiders and profiles, per-workspace configs; transport and explicit enabled state; disabling a server is drift | 01 · [details](#real-local-machine-mode) |
+| **Installed AI clients** | CLIs on PATH, desktop apps, editor extensions as their own passport types, so a CLI named `claude` never merges with an MCP server named `claude`; an extension upgrade is drift | 01 checkbox |
+| **Ambiguity-safe linking** | An event links only if its own source matches exactly one passport; ambiguous or source-less events go to a review queue, actor UNKNOWN | 04 · `evt-0004`, `evt-0005` |
+| **Activity timeline** | Agent identity only from observer evidence, delegation chains with PIDs, shared-file overlap, self-reports checked against the observer, `LENGTH:SHA256` log checkpoints; 13 checks as rules `POL-006`…`POL-018` | 06 tab · [details](#activity-timeline) |
+| **Git audit archive** | Every link, incident, review item, drift record and activity finding in an append-only bare Git repo; rewrites and replaced histories fail verification | sidebar · [details](#append-only-git-archive) |
+| **Delegated-helper pilot** | Real worker processes; a helper declared read-only edits a protected file and its own report says otherwise | Live agents scenario F |
+| **Ask Forkit** | Short questions answered from records with citations; optional local model, loopback only | expander under the header |
+| **Prompt injection comparison** | Match prompt hashes and compare overlapping runs. An observer flags the VM run's unrelated file change and shows the source record. | Testing tab · [details](demo/agents/README.md#prompt-injection-comparison) |
 
-For the full identity contract, hash rules, regression anchors, and
-serialization guarantees, see [`docs/identity-spec.md`](./docs/identity-spec.md).
-
-## What's Inside
-
-| Module | Purpose |
+| File | Purpose |
 |---|---|
-| `forkit/` | Core package: domain logic, schemas, registry, SDK, server, and sync |
-| `forkit_core/` | Compatibility namespace kept during the `v0.1.x` transition |
-| `forkit_langgraph/` | LangGraph adapter helpers |
-| `forkit_langchain/` | LangChain adapter helpers |
-| `forkit_openclaw/` | OpenClaw adapter |
-| `examples/` | Runnable quickstarts and sample passports |
-| `publish/` | Copyable GitHub CI and publishing demos |
-| `scripts/` | Validation, export, and template utilities |
-| `web/` | React + TypeScript + Vite prototype UI |
-| `docs/` | Identity specification and image assets |
-| `tests/` | Regression coverage for schemas, registry, server, sync, and adapters |
+| `src/engine.py` | Discovery (fixtures and real machine), redaction, identity, diffing, consented linking, incidents, policies, audit export |
+| `src/provenance_view.py` | Pure, read-only Graphviz DOT builders for the lifecycle diagram and the live map (kept for export and tests) |
+| `src/live_map_html.py` | Read-only HTML flow charts shown in the app: the lifecycle diagram and the live provenance map |
+| `src/discovery_host.py` | "Discovered on" machine name, stored as a sidecar record keyed by `passport_id` |
+| `src/installed.py` | Installed AI clients: CLIs on PATH, desktop apps, editor extensions |
+| `src/timeline.py` | Activity timeline: strict observer-log parser, runs, agents, delegation, checks, checkpoints |
+| `src/audit_archive.py` | Audit records (append-only Git archive) and its verifier |
+| `src/ask.py` | Ask Forkit: record matching with citations, optional local model |
+| `src/capture/` | Live capture: `mcp_tap.py` (stdio proxy), `collector.py` (HTTP), `events.py` (metadata-only event schema) |
+| `demo/agents/` | Agent configs, synthetic workspace, approvals, the scripted agent, the n8n workflow, `pilot.py` and `run_scenarios.py` |
+| `app.py` | Streamlit demo: Discover → Match → Suggest → Review → Link → Map |
+| `tests/` | `test_acceptance.py` (6) · `test_local_discovery.py` (12) · `test_policies.py` (17) · `test_audit.py` (10) · `test_provenance_view.py` (14) · `test_live_map_html.py` (6) · `test_discovery_host.py` (5) · `test_capture.py` (11) · `test_agent_scenarios.py` (2) · `test_wider_discovery.py` (14) · `test_installed_clients.py` (12) · `test_attribution.py` (8) · `test_timeline.py` (23) · `test_audit_archive.py` (7) · `test_pilot.py` (3) · `test_ask.py` (6) · `test_launchers.py` (2) |
+| `fixtures/` | Mock MCP configs, a v2 config edit, runtime events, approvals, policies, `activity/` observer log and agent self-report |
 
-## GitHub CI Validation
+---
 
-`forkit-core` includes a lightweight GitHub-native validation path for a
-committed passport file. It checks that the file exists, validates the JSON
-against the current `ModelPassport` or `AgentPassport` schema, and verifies
-that the stored deterministic `id` matches the file content.
+## Core philosophy
 
-Start with [`publish/github-ci-demo/`](./publish/github-ci-demo/):
+### 1. Unknown stays UNKNOWN
+MCP configs don't declare an owner or a version, so AutoDiscover stores the literal string `"UNKNOWN"`
+and never fills in a plausible-looking guess. The same rule covers `client` (we only recognize known
+config file names) and `access_mode`:
 
-1. Copy [`publish/github-ci-demo/forkit-passport.json`](./publish/github-ci-demo/forkit-passport.json) into your repository root.
-2. Copy the sample workflow from [`publish/github-ci-demo/README.md`](./publish/github-ci-demo/README.md) or the local reusable action shown below.
-3. Push or open a pull request.
-4. GitHub Actions will fail on missing files, invalid JSON, schema errors, or deterministic `id` mismatches.
+- **Discovered on is not an owner.** In real-machine mode the app records the machine's short host name
+  in `data/local/discovered_on.json` (keyed by `passport_id`, with first and last seen times) and shows it
+  as "discovered on". Owner stays `UNKNOWN`. The host name is never a `compute_id` input, so the same
+  config gives the same passport ID on every machine, and `passports.json` never contains it. Demo mode
+  shows "Demo fixtures (not a real machine)" instead of the host running the demo. If nothing was
+  recorded, it shows `UNKNOWN`.
+- `access_mode = "read-only"` only when the config **proves** it, for example a Docker bind mount marked
+  `ro`, `:ro`, or a `--read-only` flag.
+- Without that evidence it is `UNKNOWN`. It is **never** assumed to be `read-write`. When the v2 config
+  drops `,ro`, access mode drops to `UNKNOWN` and the change waits for human review.
+- In event links and incidents, a missing timestamp, consent ID or approval ID is also `UNKNOWN`.
 
-Minimal workflow:
+### 2. Metadata-only, with secrets redacted at discovery
+Secrets are stripped **before** anything is hashed, stored or shown:
 
-```yaml
-name: Validate Forkit passport
+- Every `env` and `headers` **value** becomes `"[REDACTED]"`. Only the key names are kept.
+- Passwords embedded in URLs (`scheme://user:[REDACTED]@host`), secret query parameters, secret-named
+  flags (`--token x`, `--api-key=x`, `API_KEY=x`) and well-known token prefixes (`sk-`, `ghp_`, `xox*-`,
+  `AKIA`, …) in `args` are redacted.
+- Runtime events carry only a content hash and a size, never the payload.
+- A test (and a live "disk check" in the UI) proves that none of the raw secret values from the
+  fixtures appear anywhere in `data/*.json`.
 
-on:
-  pull_request:
-    paths:
-      - "forkit-passport.json"
-      - ".github/workflows/validate-forkit-passport.yml"
-  push:
-    branches:
-      - main
-    paths:
-      - "forkit-passport.json"
-      - ".github/workflows/validate-forkit-passport.yml"
-
-jobs:
-  validate-passport:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: Forkit-Dev-Core/Forkit_Dev/.github/actions/validate-passport@main
-        with:
-          passport-path: forkit-passport.json
+### 3. Deterministic passport IDs built on Forkit Core
+```python
+provenance_hash = HashEngine.hash_dict({"source_path": ..., "tool_name": ..., "command": ...})
+passport_id = compute_id(
+    passport_type="mcp_server", name=tool_name,
+    version="UNKNOWN", creator_name="UNKNOWN", creator_org=None,
+    artifact_hash=provenance_hash,
+)
 ```
+- We call `compute_id` directly and don't use `AgentPassport`. The schema's `validate_version` rejects
+  `"UNKNOWN"`, and `AgentPassport` would force us to invent `model_id`, `task_type` and `architecture`,
+  which breaks principle 1.
+- `source_path` is stored **relative to the scan root**, so the same config gives the same `passport_id`
+  on every machine and after every restart.
+- `args` and env key names are **not** part of the identity. They feed `config_hash`, so editing a
+  server's arguments shows up as a *metadata change on the same passport*, not as a brand-new tool.
 
-Run the same check locally:
+### 4. No false merges
+Two servers both called `postgres-mcp`, one in Claude Desktop and one in Cursor pointing at a different
+database, get **different** passport IDs because their provenance (config path) differs. The UI marks
+them with the note "Same name as another tool, different provenance", and the live map says "Another tool has
+the same name. Kept as a separate passport."
 
-```bash
-python scripts/validate_passport.py --path forkit-passport.json
-```
+### 5. Consent-gated event linking
+`link_event(event, passport_id, user_consent)`:
+- raises `PermissionError` unless `user_consent is True`;
+- raises `ValueError` if the event's `source` (server name or config path) doesn't match the chosen passport,
+  so an event can't be attached to the wrong tool;
+- records the event's `source` and `timestamp` verbatim;
+- checks `fixtures/approvals.json`, **not** the event's own `approval_id` claim, and flags
+  `MISSING_APPROVAL` when there is no approved record covering that action;
+- records an `INCIDENT` (`OUT_OF_EXPECTED_BEHAVIOR`) when a tool with proven `read-only` access attempts
+  a mutating action (`write`, `delete`, `move`, …). This is recorded even if the action was denied,
+  because the attempt is the signal.
 
-This repository's own workflow validates
-[`examples/forkit-passport.model.json`](./examples/forkit-passport.model.json).
+### 6. Policy-as-code guardrails
+Rules live in [`fixtures/policies.json`](fixtures/policies.json) as declarative JSON. Nothing in that file
+is ever executed. Each rule's `when` block may only use an allowlisted condition, and all conditions must hold:
 
-## Python SDK
+| Rule kind | Allowed conditions |
+|---|---|
+| `passport` | `category_in`, `approval`, `field_is_unknown` |
+| `change` | `access_mode_transition`, `approval` |
+| `event` | `action_mutating`, `approval` |
+
+The loader raises an error for any unknown condition, bad severity or misplaced condition, instead of
+skipping the rule. Shipped rules:
+
+| Rule | Severity | Fires when |
+|---|---|---|
+| `POL-001` | high | A database MCP server (by explicit package, image or command evidence) has no approved record |
+| `POL-002` | high | A config edit drops access mode from `read-only` to `UNKNOWN` |
+| `POL-003` | medium | Owner is `UNKNOWN` (missing attestation) |
+| `POL-004` | low | Version is `UNKNOWN` (missing attestation) |
+| `POL-005` | critical | A consented event shows a write/delete-type action with no approval |
+
+A tool is only treated as a database when its command or package args say so (for example
+`@modelcontextprotocol/server-postgres` or `mcp/postgres`). Filesystem paths are never used as evidence,
+and without evidence the category is `UNKNOWN`, so `POL-001` cannot fire on a guess. Every finding records
+the exact facts it used. Findings are saved to `policy_findings.json` in the active store (`data/` for the
+demo, `data/local/` for real-machine mode) and never written into `passports.json`.
+
+### 7. One-click compliance & audit bundle
+**Download audit report (ZIP)** in the sidebar exports a timestamped ZIP,
+`autodiscover-audit-<demo|local>-<UTC timestamp>.zip`. The **JSON** and **Markdown** buttons next to it
+download the report alone.
+
+| Entry | Contents |
+|---|---|
+| `report.json` | Summary counts, confirmed passports, approval coverage, metadata diffs, consented event links, `MISSING_APPROVAL` link IDs, incidents, policy findings, integrity and secret-scan verdicts |
+| `report.md` | The same report as readable tables |
+| `store/*.json` | Metadata projections of the store records, with fingerprints and changed field names in place of raw config details |
+| `inputs/approvals.json`, `inputs/policies.json` | The approvals and rules that were applied |
+| `SHA256SUMS` | `sha256sum -c`-compatible checksums, with POSIX `/` paths |
+
+- **Read-only:** building the report never writes to the store, since policies are evaluated in memory.
+  An empty or freshly reset store exports cleanly with all counts at 0.
+- **Integrity:** every passport ID is re-derived from its stored `source_path`, `tool_name` and `command`.
+  Any mismatch, for example a hand-edited command, sets `integrity.status = FAIL`.
+- **Secret scan:** every store file and the report itself are checked against the raw secret values from
+  the scanned configs (held in memory only, so the report contains only a count) and against URL-password
+  and known-token patterns. On a leak, the report content is scrubbed, `secret_scan.status = FAIL`, and the
+  ZIP download is **blocked**. The error names the file, never the value.
+- **Tamper evidence:** `report_sha256` is the SHA-256 of
+  `json.dumps(report_without_report_sha256, sort_keys=True)` in UTF-8. To verify it:
 
 ```python
-from forkit.sdk import ForkitClient
-
-client = ForkitClient()  # defaults to ~/.forkit/registry
-
-model_id = client.models.register(
-    name="my-model",
-    version="1.0.0",
-    task_type="text-generation",
-    architecture="transformer",
-    creator={"name": "Your Team", "organization": "Open Source"},
-)
-
-agent_id = client.agents.register(
-    name="support-agent",
-    version="1.0.0",
-    model_id=model_id,
-    task_type="customer-support",
-    architecture="ReAct",
-    creator={"name": "Your Team", "organization": "Open Source"},
-    system_prompt="Answer concisely.",
-)
-
-print(client.lineage.ancestors(agent_id))
-print(client.verify(model_id))
+import hashlib, json
+r = json.load(open("report.json")); claimed = r.pop("report_sha256")
+assert hashlib.sha256(json.dumps(r, sort_keys=True).encode("utf-8")).hexdigest() == claimed
 ```
 
-Runnable entry point:
+### 8. Visual provenance & lifecycle flow
+The **Map** tab shows two diagrams, with no new dependency:
+
+- **Lifecycle:** client config → redaction → provenance hash → Forkit Core `compute_id` → stable
+  `passport_id`. The side records (approvals, drift, links, incidents, policy findings) hang off the
+  passport by `passport_id`, with live counts. Drawn as a straight left-to-right chart.
+- **Live provenance map:** a flow chart with fixed columns, read left to right: Config file → MCP tool →
+  Passport → Runtime event → Incident, plus an Open checks column for drift and policy findings. There is
+  one row per linked event and every arrow is straight. Labels are plain English: "Integrity check passed"
+  (re-derived from provenance), "No approval on file" (red, `MISSING_APPROVAL`), "Approved" (green),
+  "Incident · Out of expected behavior", and "Not issued yet" (dashed) for candidates. The two
+  `postgres-mcp` tools sit on separate rows under their own config files. You can focus on one passport,
+  and for large inventories events collapse into counts.
+
+`src/provenance_view.py` and `src/live_map_html.py` only read the `store_dir` they are given (`data/` or
+`data/local/`). In the DOT diagrams node IDs are generated rather than taken from config text and every
+label escapes quotes, backslashes and newlines. In the HTML map every stored value is HTML-escaped. Unusual
+real-machine names can't break either view. An empty store shows the lifecycle diagram with zero
+counts and a friendly placeholder for the live map.
+
+---
+
+## Architecture & data boundary
+
+```
+ fixtures/*.json (MCP configs)
+          │  discover_tools()  ── redact → extract metadata → derive passport_id + config_hash
+          ▼
+   candidates (in memory)
+          │  mint_passport()   ── single-click confirm, idempotent
+          ▼
+ ┌──────────────────────────┐
+ │ data/passports.json      │  SOURCE OF TRUTH: confirmed passports.
+ │   {passport_id: record}  │  Written once per passport, never rewritten.
+ └────────────┬─────────────┘
+              │ joined by passport_id (separate files, the passport is never mutated)
+   ┌──────────┼───────────────────┬──────────────────────────┬─────────────────────────┐
+   ▼          ▼                   ▼                          ▼                         │
+ fixtures/approvals.json  data/metadata_changes.json  data/linked_events.json  data/incidents.json
+ (external approvals)     (config drift, PENDING_     (consented event links,  (out-of-expected-
+                          REVIEW, human-readable      source, timestamp,       behavior records)
+                          diff)                       approval status, flags)
+```
+
+- **`data/passports.json` is effectively append-only.** `mint_passport` returns the existing ID if the
+  passport already exists and never overwrites it. Tests assert the file is byte-identical after a
+  restart re-scan, a config change, and event linking.
+- Drift, approvals, event links, incidents and policy findings (`policy_findings.json`) live in **separate JSON records** joined by `passport_id`,
+  following Forkit Core's identity spec (§2.1): application metadata stays outside the identity material.
+- Writes are atomic (temp file plus `os.replace`), so an interrupted demo never corrupts the registry.
+
+---
+
+## Quickstart
+
+Requires Python 3.10+. Run everything from the repository root.
 
 ```bash
-python examples/sdk_quickstart.py
+pip install -e ".[dev]" -r requirements.txt
+
+# Full test suite (556 tests, about 30 seconds)
+python -m pytest -q
+
+# Live demo (or double-click "Start AutoDiscover.cmd" on Windows, ./start-autodiscover.sh elsewhere)
+streamlit run app.py
 ```
 
-## CLI
+> Only want the demo? `pip install -r requirements.txt` is enough to run `streamlit run app.py` and the
+> AutoDiscover tests; the `.[dev]` extras are needed for the rest of Forkit Core's suite.
 
-Install the CLI extra first:
+### Acceptance tests
 
-```bash
-pip install -e ".[cli]"
-```
+| Test | Proves |
+|---|---|
+| `test_restart_recognition_yields_same_passport_ids` | **Restart recognition**: a fresh engine re-scans to the same IDs, with 0 duplicates and the registry unchanged |
+| `test_same_name_tools_from_different_configs_stay_distinct` | **No false merges**: both `postgres-mcp` tools stay separate |
+| `test_consented_linking_preserves_source_and_flags_missing_approval` | **Correctly linked event**: blocked without consent; with consent, source and timestamp are kept, `MISSING_APPROVAL` is checked against `approvals.json`, the passport is untouched, and wrong-tool links are blocked |
+| `test_write_from_read_only_tool_records_incident` | **Bonus**: `fs.write_file` from read-only `filesystem-mcp` records one incident (no duplicates on re-link) |
+| `test_secrets_never_reach_disk_and_unknowns_stay_unknown` | Redaction holds on disk; owner and version stay `UNKNOWN` |
+| `test_config_change_flags_metadata_diff_without_mutating_passport` | v2 edit keeps the same ID, sets `metadata_changed`, produces a readable diff, and drops access mode to `UNKNOWN` |
 
-If `forkit` is not on your `PATH`, use `python -m forkit.cli.main ...` with
-the same arguments.
+---
 
-Repository and package branding uses `forkit-core`. The local CLI binary stays
-`forkit` intentionally so the user-facing command remains short and stable.
 
-Common commands:
+### Share it online (Streamlit Community Cloud)
 
-```bash
-forkit register model examples/register_model.yaml
-forkit register agent examples/register_agent.yaml
+1. Sign in at [share.streamlit.io](https://share.streamlit.io) with the GitHub account that owns this repository.
+2. Click **Create app**, then **Deploy a public app from GitHub**.
+3. Repository `eren-mutlu/forkit-autodiscover-hackathon`, branch `main`, main file path `app.py`.
+4. Open **Advanced settings**: choose Python 3.12, and paste this into **Secrets** so every visitor gets their own demo data:
+   ```toml
+   AUTODISCOVER_PER_SESSION = "1"
+   ```
+5. Click **Deploy**. Dependencies come from `requirements.txt`; the first start takes about a minute.
 
-forkit inspect <passport-id>
-forkit list --type model --status active
-forkit search "llama"
-forkit lineage <passport-id>
-forkit verify <passport-id>
-forkit hosted-proof <passport-id>
-forkit stats
+On the hosted app, demo mode works as on a laptop. **Scan this computer** scans the cloud server, so it
+correctly reports 0 configs; run the app locally to scan your own computer.
 
-forkit sync status
-forkit sync push https://example.com/sync/passports --target main-server
-forkit sync pull https://example.com/export --source remote-dev
-```
+The pitch cover slide is in [`docs/cover/`](docs/cover/autodiscover-cover.pdf) (PDF and PNG).
 
-`forkit lineage <passport-id>` lists ancestors and descendants with `[model]`
-or `[agent]` labels, followed by each passport's name, version, and short ID.
+## 90-second demo script
 
-The CLI is local-first. `forkit sync push` and `forkit sync pull` are generic
-sync primitives for self-hosted or custom HTTP endpoints that preserve
-`passport_id`.
+Start from **Start the demo over** in the sidebar. Each tab shows a *Next step* hint. In a hurry? **Set up the demo in one click** scans and registers all three sample tools, so you can jump straight to step 3.
 
-`examples/register_model.yaml` is runnable as checked in. `examples/register_agent.yaml`
-is a second-step sample and expects an already registered model passport ID in `model_id`.
-
-`forkit lineage <passport-id>` exits with status 1 and prints `Not found: <id>`
-to stderr for an unknown passport ID. For a known passport, each empty ancestor
-or descendant section displays `(none)`.
-
-To prepare a source verification proof, set `metadata.source_url` on the
-passport before registration (models can also use `hub_url`). Provide a GitHub,
-Hugging Face, or GitLab repository URL. Then run `forkit hosted-proof <passport-id>`
-to print the `/.well-known/forkit-verify.txt` proof line and target URL. The command
-reads the local registry and does not publish the proof.
-
-## Local Service and Sync
-
-Install the server extra and run the local HTTP service over the same
-filesystem-backed registry:
-
-```bash
-pip install -e ".[server]"
-forkit serve --host 127.0.0.1 --port 8000
-```
-
-Relevant routes:
-
-- `GET /` for service info
-- `GET /healthz` and `GET /readyz` for liveness/readiness checks
-- `POST /models` and `POST /agents` for passport registration
-- `GET /passports/{id}` and `POST /verify/{id}` for fetch and verification
-- `GET /lineage/{id}` for ancestry and descendants
-- `GET /export` and `POST /sync/passports` for generic sync
-
-Security posture for the local service:
-
-- keep `forkit serve` on `127.0.0.1` unless you intentionally place it behind a trusted network boundary
-- set `FORKIT_SYNC_BEARER_TOKEN` before exposing `POST /sync/passports` beyond localhost
-- treat the local service as a developer or self-host primitive, not a public hosted control plane
-
-The repository also includes a runnable self-host demo:
-
-```bash
-python examples/self_host_sync_quickstart.py
-```
-
-That example starts two local registries, pushes one registry's outbox into the
-other's inbox, then pulls exported passports into the mirror registry.
-
-If you need the Postgres-backed receiver, install `.[postgres]` and set:
-
-- `FORKIT_SYNC_BACKEND=postgres`
-- `FORKIT_SYNC_POSTGRES_DSN=postgresql://...`
-- `FORKIT_SYNC_POSTGRES_SCHEMA=public`
-- `FORKIT_SYNC_BEARER_TOKEN=...`
-
-## Framework Adapters
-
-`forkit-core` ships thin adapters that preserve the same passport contract
-while helping you register framework-specific runtime surfaces.
-
-### LangGraph
-
-- Package: [`forkit_langgraph/`](./forkit_langgraph)
-- Example: [`examples/langgraph_sync_quickstart.py`](./examples/langgraph_sync_quickstart.py)
-- Install: `pip install -e ".[langgraph]"`
-
-The current adapter supports spec-based registration and runtime-oriented
-helpers around builder or compiled graph objects.
-
-### LangChain
-
-- Package: [`forkit_langchain/`](./forkit_langchain)
-- Examples: [`examples/langchain_quickstart.py`](./examples/langchain_quickstart.py) and [`examples/langchain_sync_quickstart.py`](./examples/langchain_sync_quickstart.py)
-- Install: `pip install -e ".[langchain]"`
-
-The current adapter captures tool metadata and lightweight runtime summaries
-without turning the core package into a hard LangChain dependency.
-
-### OpenClaw
-
-- Package: [`forkit_openclaw/`](./forkit_openclaw)
-- Example: [`examples/openclaw_quickstart.py`](./examples/openclaw_quickstart.py)
-
-The OpenClaw adapter derives a standard `AgentPassport` from local gateway and
-plugin configuration material such as `openclaw.json`, plugin manifests,
-extension entrypoints, and hook metadata.
-
-## Hugging Face Model Card Export
-
-Forkit passports add deterministic identity, integrity-ready hashes, and
-lineage fields on top of a normal model card workflow. This repo includes a
-small compatibility exporter that converts a `ModelPassport` JSON file into a
-Hugging Face-style markdown card with YAML front matter.
-
-Included files:
-
-- [`scripts/export_hf_model_card.py`](./scripts/export_hf_model_card.py)
-- [`examples/forkit-passport.model.json`](./examples/forkit-passport.model.json)
-- [`examples/huggingface-model-card.md`](./examples/huggingface-model-card.md)
-
-Run it locally:
-
-```bash
-python scripts/export_hf_model_card.py \
-  --path examples/forkit-passport.model.json \
-  --output examples/huggingface-model-card.md
-```
-
-This exporter is file-based only. It does not call the Hugging Face API.
-
-## Frontend Prototype
-
-A React + TypeScript + Vite frontend lives under [`web/`](./web). It is
-included for exploration of the current open-source scope, not as proof of a
-hosted control plane.
-
-Current behavior:
-
-- mock-backed in-memory data, not persistent API-backed state
-- screens for home, dashboard, registry, search, passport detail, create, verify, lineage, and stats
-- useful for demos and product exploration while the durable OSS value stays in the schemas, local registry, SDK, CLI, and examples
-
-Run it locally:
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-Additional commands:
-
-```bash
-npm run build
-npm run preview
-```
-
-Demo screenshots:
-
-| Home | Registry | Inspect |
+| # | Click | Say |
 |---|---|---|
-| ![forkit-core home demo](docs/images/home.png) | ![forkit-core registry demo](docs/images/registry.png) | ![forkit-core inspect demo](docs/images/inspect.png) |
+| 1 | **Tools** → *Scan for AI tools* | "Three MCP servers found. Secrets are redacted at discovery, and the disk check proves no raw secret value is stored." |
+| 2 | **Passports** → *Register tool* on all three | "Owner and version are UNKNOWN because the config doesn't say. Both postgres-mcp tools share a name but have different provenance, so they get different IDs." |
+| 3 | Sidebar → **Simulate app restart** | "All memory is wiped. The re-scan matched 3 of 3 tools to the same passport IDs, with zero duplicates." |
+| 4 | Sidebar → **Simulate a settings edit** → **Changes** | "Someone edited filesystem-mcp. It's the same passport, but we flag the diff. The read-only evidence is gone, so access mode is now UNKNOWN until a human reviews it." |
+| 5 | **Event review** → pick `evt-0002` → *Link action to tool* without consent | "Linking is blocked without explicit consent." |
+| 6 | Tick consent → *Link action to tool* | "Source and timestamp are recorded. *No approval on file* comes from approvals.json, and the incident shows a read-only tool tried to write." |
+| 7 | Pick `evt-0003` → choose the filesystem-mcp passport → consent → *Link action to tool* | "You can't attach an event to the wrong tool." |
+| 7b | Pick `evt-0004` | "It only says postgres-mcp, and two configs have one. That's ambiguous, so the engine refuses to link it. We record it for review with the actor UNKNOWN." |
+| 8 | **Map** | "Each row reads left to right: config file, tool, passport, event, incident. Everything joins by passport_id, and the passport itself never changes." |
+| 8b | **Activity timeline** → *Save log checkpoint* → *Simulate log tampering* | "The helper was declared read-only and still edited a protected file. Its own report disagrees with the observer. And when someone edits the log afterwards, the checkpoint catches it: POL-006, critical." |
+| 9 | Sidebar → **Download audit report (ZIP)** | "Integrity and secret scan both PASS. The report is tamper-evident and every file is checksummed." |
 
-## Design Principles
+### Real local machine mode
+Pick **Scan this computer** in the sidebar to run the same pipeline on your own computer. It's a
+read-only scan of these well-known locations:
 
-- Offline first. Identity and integrity operations do not require a running service.
-- Deterministic identity. The same stable inputs always produce the same `passport_id`.
-- Hash-chain provenance. `artifact_hash` and `parent_hash` give you verifiable lineage without central coordination.
-- Local JSON as source of truth. SQLite is an index, not the identity authority.
-- Keep application metadata outside the identity boundary. Extra UI or sync state should join on `passport_id`, not rewrite it.
+| OS | Claude Desktop | Cursor | VS Code |
+|---|---|---|---|
+| Windows | `%APPDATA%/Claude/claude_desktop_config.json` | `%USERPROFILE%/.cursor/mcp.json` | `%APPDATA%/Code/User/mcp.json` |
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` | `~/.cursor/mcp.json` | `~/Library/Application Support/Code/User/mcp.json` |
+| Linux | `~/.config/Claude/claude_desktop_config.json` | `~/.cursor/mcp.json` | `~/.config/Code/User/mcp.json` |
 
-For deeper details, read [`docs/identity-spec.md`](./docs/identity-spec.md) and
-run [`examples/use_cases.py`](./examples/use_cases.py).
+Also on every OS: Claude Code `~/.claude.json` (user and per-project servers, each project its own source),
+Windsurf `~/.codeium/windsurf/mcp_config.json`, Codex `~/.codex/config.toml` (or `%CODEX_HOME%`), VS Code
+Insiders, and every VS Code profile under `User/profiles/<id>/mcp.json`. Optional **project folders** add
+`.vscode/mcp.json`, `.cursor/mcp.json`, `.mcp.json` and `.codex/config.toml`, labelled by folder name only.
+Each config read is capped at 1 MiB.
 
-## Community
+With **Also find installed AI clients** ticked, the scan adds CLIs on PATH (`claude`, `codex`, `gemini`,
+`ollama`, `aider` and more), desktop apps in their install folders (Windows, macOS), and AI editor extensions
+(Copilot, Claude Code, Cline, Roo, Continue and more). Each is its own passport type, its location is stored
+with the home folder masked, and an extension's declared version and publisher come from its own
+`package.json`. Owner stays UNKNOWN. Nothing is launched.
 
-Contributors worldwide are welcome, including first-time contributors, researchers, developers, and people improving documentation and accessibility.
+- Paths are stored as the tokens above (`~`, `%APPDATA%`), and the home directory inside args is masked as
+  `~`, so OS usernames never reach the inventory and passport IDs stay stable per location.
+- VS Code's `"servers"` key is supported as well as `"mcpServers"`.
+- Missing, unreadable, corrupt or non-object files are reported per location (`missing`, `unresolved`,
+  `unreadable`, `invalid_json`, `invalid_format`) and never crash the scan. A machine with no configs
+  returns a clean empty summary.
+- Results go to an isolated registry in `data/local/`, which never touches the demo's `data/passports.json`.
+- Each scan records which machine it ran on in `data/local/discovered_on.json`. This is context only, not an owner.
+- Run Streamlit on your own computer for this mode. In a cloud container it correctly reports 0 configs.
 
-- [Issues](https://github.com/Forkit-Dev-Core/Forkit_Dev/issues) for bugs and proposals
-- [Discussions](https://github.com/Forkit-Dev-Core/Forkit_Dev/discussions) for questions and shared experiments
-- [Pull requests](https://github.com/Forkit-Dev-Core/Forkit_Dev/pulls) for contribution review
-- [Security policy](./SECURITY.md) for private vulnerability reports
+### Live agents: captured local and cloud runs
+Pick **Live agents (captured runs)** in the sidebar and click **Run agent scenarios**. Real agents then
+work on synthetic files while AutoDiscover captures each tool call:
 
-Use synthetic data in examples, screenshots, and bug reports. Share only material you have permission to publish.
+- **Local:** a scripted LangGraph agent (no LLM) talks to the real `@modelcontextprotocol/server-filesystem`
+  through the AutoDiscover tap, which sits in the client config as the server's command. The tap records
+  metadata only and blocks writes on a server marked `--read-only`.
+- **Cloud:** an n8n workflow reads a report, writes a summary and POSTs its actions to the collector,
+  which checks a token and re-builds every event.
 
-## Contributing
+The six scenarios cover an approved read, a blocked write, the same tool name in another client, the n8n
+run, a config edit that removes `--read-only` before a write, and a delegated helper (two real processes,
+watched by an independent observer) that writes although it was declared read-only; see tab 06. Linking still needs your consent tick in
+**Event review**. Same from the command line: `python -m demo.agents.run_scenarios --consent`.
+Details and requirements: [`demo/agents/README.md`](demo/agents/README.md).
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for contribution workflow,
-expectations, and release-sensitive areas.
+![Live agents: captured scenarios](docs/images/autodiscover/06-live-agents.png)
 
-Before opening a pull request:
+### Activity timeline
+Tab **06** reads an observer's activity log (JSON Lines), never writes to it, and builds runs, agents,
+delegation chains and file actions.
 
-- run `ruff check .`
-- run `pytest`
-- run `python -m build` if you changed packaging or install-facing docs
-- run `npm run build` and `npm run lint` in `web/` if you changed the frontend
-- update [`docs/identity-spec.md`](./docs/identity-spec.md), examples, and regression tests when you change identity or verification behavior
-- do not change `compute_id` without updating the spec and regression anchors
+- **Identity needs observer evidence.** An agent ID exists only when the observer's `run_started` row
+  carries `deployment`, `agent_id` and `instance_id`. A name, a path or the agent's own report never makes one.
+- **Unknown stays UNKNOWN.** A change with no observed run has actor UNKNOWN.
+- **Self-reports are checked, not trusted.** Rows an agent reports about itself are compared with the observer.
+- **Tamper evidence.** *Save log checkpoint* stores `LENGTH:SHA256` of the log; any later rewrite or truncation
+  raises `POL-006` (critical).
+- **Rules are data.** The 13 checks (read-only write, protected file, missing approval, unknown actor, access
+  escalation, config file change, sequence gap, clock drift, self-report mismatch, rename or move, missing
+  onboarding, run reuse, rewritten log) are rules `POL-006`…`POL-018` in `fixtures/policies.json`. The policy
+  loader only accepts these named checks.
+- **Metadata-only.** Paths must be relative to the workspace; a diff is reduced to its hash and size.
 
-## License
+Row shape: `{"id", "time", "kind": "run_started"|"file_write"|"tool_call", "run_id", "deployment", "sequence",
+"observed_at", ...}`. Run rows add `agent_id`, `instance_id`, `parent_id`, `label`, `location`, `access`
+(`read_only`|`write`), `pid`, `onboarded`; file rows add `path`, `operation`, `initiator_run_id`, `approval`,
+`protected`, `patch`. In real-machine mode, point the tab at any observer log; `python -m demo.agents.pilot
+<folder>` writes one.
 
-Apache 2.0. See [LICENSE](./LICENSE).
+### Audit records (append-only Git archive)
+The sidebar's **Audit records (append-only Git archive)** commits every new link, incident, review item, drift record and
+activity finding to a bare Git repository next to the store (`audit-archive.git`), one commit per batch,
+with plumbing commands only (no hooks, no user config, fixed identity). Each commit may only append to
+`records.jsonl`; verification walks the history and also checks that the last head AutoDiscover wrote is still
+an ancestor, so a replaced history fails too. A batch with a raw secret or token pattern is refused.
+
+```bash
+git --git-dir data/audit-archive.git log --oneline
+git --git-dir data/audit-archive.git show main:records.jsonl
+```
+
+### Ask Forkit
+**Ask Forkit** answers from the local records and cites the evidence. In demo mode, try:
+
+1. “Tell me about the Report helper.”
+2. “Who is the parent of this subagent?”
+3. “When did it write summary.md?”
+4. “Who was the human in the workflow?” or “Which files did Maya Chen change?”
+
+You can ask about recorded agent IDs, access, deployment, actions, and findings by name or run ID.
+A follow-up uses the previous agent when you say “it” or “this subagent”. Ambiguous names require
+clarification. Open **Activity timeline** from an answer to see the cited run or action.
+The demo and delegated pilot include explicitly simulated human edits. An observer can identify
+a real human edit with `actor_type: "human"`, a human ID or label, and a null agent run ID.
+Events without actor evidence still stay UNKNOWN.
+
+Existing questions such as “What needs review?”, “Who changed reports/q3/summary.md?”, and
+“Which tools did you find?” still work.
+Set `AUTODISCOVER_ASK_MODEL` to an installed Ollama model to have the answer rephrased locally: the model
+gets short evidence lines only, over loopback, and its answer is dropped unless every citation is valid.
+
+### Out-of-order clicks are safe
+Each step shows guidance if it's used too early: restarting before anything is minted, loading v2 before
+`filesystem-mcp` has a passport (and a warning that minting on v2 makes v2 the baseline), opening 03 or 04
+with nothing minted, or picking an event whose tool isn't minted yet.
+
+### How the v2 toggle works
+Discovery scans a working copy at `data/live_configs/fixtures/`. The v2 toggle copies
+`claude_desktop_config_v2.json` **over** the working copy of `claude_desktop_config.json`, which simulates
+a user editing the file in place. The path is unchanged, so the passport ID is too, and the change shows
+up as drift. `fixtures/` itself is never modified.
+
+---
+
+## Fixtures
+
+| File | Contents |
+|---|---|
+| `claude_desktop_config.json` | `postgres-mcp` (fake `POSTGRES_URL` credential) and `filesystem-mcp` (Docker bind mount, `ro`) |
+| `cursor_mcp.json` | A second `postgres-mcp` pointing at a different database |
+| `claude_desktop_config_v2.json` | `filesystem-mcp` with `ro` removed and a `finance` mount added |
+| `runtime_events.jsonl` | `evt-0001` approved read, `evt-0002` unauthorized `fs.write_file`, `evt-0003` unapproved Cursor `pg.query`, `evt-0004` names only the shared `postgres-mcp` (ambiguous), `evt-0005` has no source (delete attempt) |
+| `activity/observer.jsonl` | Observer log: a report agent, two edits by a simulated human reviewer, a read-only helper writing a protected file, a Cursor config edit, sequence and clock discrepancies, unknown actors, and access and onboarding findings |
+| `activity/agent_reported.jsonl` | The helper's own report, which disagrees with the observer |
+| `approvals.json` | `filesystem-mcp` approved for read actions only; Claude `postgres-mcp` pending; Cursor `postgres-mcp` has no record |
+
+All credentials in the fixtures are fake (`FAKE_..._DO_NOT_USE`).
+
+## Known limitations
+- Env values are redacted *before* hashing, so rotating only a secret value doesn't register as drift.
+  This is deliberate: we never store a derivative of a secret.
+- Discovery reads the `mcpServers` shape (Claude Desktop, Cursor, Claude Code, Windsurf), the `servers` shape (VS Code) and Codex's `[mcp_servers]` TOML.
+- The demo tab uses fixture events. Live capture exists (MCP tap and HTTP collector, see Live agents), but it
+  covers stdio MCP servers and agents that report to the collector; there is no hook inside closed clients.
+- The activity timeline is only as complete as its observer. The pilot sees its own workspace around each
+  worker; it does not enforce OS permissions and is not a tamper-proof host monitor.
+- Approvals come from JSON files; there is no in-app approval flow yet.
+- Linking is idempotent per (`event_id`, `passport_id`).
+
+## Merged from forkit-agent-audit
+
+Our teammate built the same challenge as [UdanM/forkit-agent-audit](https://github.com/UdanM/forkit-agent-audit)
+(compared at commit `3f5b2aa`). We kept AutoDiscover's base (Forkit Core identity, redaction and leak scan,
+policy-as-code, audit ZIP, Streamlit UI, CI) and ported his strongest ideas into it, one tested commit each:
+
+| Ours now | From his | Commit |
+|---|---|---|
+| Wider MCP discovery, transport and enabled state | `discovery.py`, `scan()` | `414f340` |
+| Installed AI clients as passport types | `discovery.py` | `6811e62` |
+| Ambiguity-safe linking and review queue | `Inventory.candidates`, `fixtures/events.json` | `ca726e5` |
+| Activity timeline, observer identity, log checkpoints | `timeline.py`, `docs/scaling.md` | `3922bb3` |
+| Audit records (append-only Git archive) | `audit_repo.py` | `afbc7d7` |
+| Delegated-helper pilot | `agent_pilot.py` | `4a7f446` |
+| Ask Forkit | `local_ask.py` | `b65f1b5` |
+| Double-click launchers | `Start Forkit.cmd` | `ed9da68` |
+
+What we deliberately kept from AutoDiscover instead: Forkit Core `compute_id` (his IDs use absolute paths, so
+they differ per machine), redaction before hashing (his export drops fields instead), rules as data (his
+checks are code). Every port was re-implemented against our guardrails and tests, not copied.

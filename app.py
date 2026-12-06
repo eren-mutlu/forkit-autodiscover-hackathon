@@ -1362,7 +1362,7 @@ with tab6:
                     "writes an observer log here.")
         else:
             st.info("Point AutoDiscover at an observer log to build the timeline. The format is documented in "
-                    "AUTODISCOVER_README.md (Activity timeline).")
+                    "README.md (Activity timeline).")
     else:
         b1, b2, b3 = st.columns(3)
         if b1.button("Save log checkpoint", width="stretch",
