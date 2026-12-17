@@ -9,6 +9,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 # AutoDiscover
 
+## [Unreleased]
+
+### Added
+
+- `--format footprints`: MCP servers as [Forkit Footprints](https://github.com/Forkit-Dev-Core/footprints) evidence
+  (`mcp-server` items, names only, with passport ID and approval as context). Checked with Footprints' own
+  `discover()`. Scan reports now include `scanned_at` and a per-tool `scope` (`user` or `project`).
+- Proposal for Footprints: [MCP server approvals and a pull request check](docs/proposals/footprints-mcp-approvals.md).
+- README section "Part of the Forkit community".
+
+### Changed
+
+- Verified that the bundled Forkit Core is identical to upstream `c3857c2`, the version Footprints pins, and
+  carried upstream's contribution story link into `docs/FORKIT_CORE_README.md`.
+
 ## [0.2.0] — 2026-12-06 · first update after the hackathon
 
 Release notes: [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).

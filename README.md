@@ -37,6 +37,9 @@ open-source passport engine started by [Syed Amir Hamza](https://github.com/syed
 - **Speaks Footprints' format.** `python -m autodiscover scan --format footprints` exports the MCP servers as
   Footprints evidence items, names only, as Footprints itself collects them
   ([details](#scan-from-the-command-line-no-streamlit)).
+- **Proposed for Footprints.** [MCP server approvals and a pull request check](docs/proposals/footprints-mcp-approvals.md):
+  a stable ID per MCP server, approvals committed with the code, and an optional PR check, written in Footprints'
+  own proposal format and runnable here today.
 - **Credit.** AutoDiscover includes our teammate [Udan M](https://github.com/UdanM)'s agent audit work, ported one
   tested commit at a time and credited in each commit (see
   [Merged from forkit-agent-audit](#merged-from-forkit-agent-audit)).
