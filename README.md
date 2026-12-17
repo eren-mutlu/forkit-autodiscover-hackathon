@@ -19,6 +19,25 @@ run did what, who delegated it, and whether the activity log itself was rewritte
 
 ![AutoDiscover: one passport per tool, UNKNOWN where the config is silent](docs/images/autodiscover/02-passports.png)
 
+## Part of the Forkit community
+
+AutoDiscover is a community project built on [Forkit Core](https://github.com/Forkit-Dev-Core/Forkit_Dev), the
+open-source passport engine started by [Syed Amir Hamza](https://github.com/syedofc) and
+[Arpita Sarker](https://github.com/arpitasarker01). Forkit lists it among the contributor prototypes in its
+[contribution story](https://github.com/Forkit-Dev-Core/footprints/blob/main/CONTRIBUTIONS.md).
+
+- **Same engine, same version.** The Forkit Core code in this repository (`forkit/`, `forkit_core/` and the
+  framework adapters) is identical to upstream commit
+  [`c3857c2`](https://github.com/Forkit-Dev-Core/Forkit_Dev/commit/c3857c24371368a78416de8fcdce41a6a02782e0),
+  the version [Footprints](https://github.com/Forkit-Dev-Core/footprints) pins. Every passport ID comes from Core's
+  own `compute_id`, unchanged.
+- **How it fits next to Footprints.** Footprints finds the AI apps, CLIs and extensions installed on a device and
+  creates their passports. It records the MCP servers those tools use by name only. AutoDiscover covers that MCP
+  layer: one passport per configured server, approvals, policy rules, drift, and a pull request gate.
+- **Credit.** AutoDiscover includes our teammate [Udan M](https://github.com/UdanM)'s agent audit work, ported one
+  tested commit at a time and credited in each commit (see
+  [Merged from forkit-agent-audit](#merged-from-forkit-agent-audit)).
+
 ## After the hackathon
 
 AutoDiscover started as our team's entry to the **Forkit AI Hackathon** (November 2026), where we pitched it to the
