@@ -34,6 +34,9 @@ open-source passport engine started by [Syed Amir Hamza](https://github.com/syed
 - **How it fits next to Footprints.** Footprints finds the AI apps, CLIs and extensions installed on a device and
   creates their passports. It records the MCP servers those tools use by name only. AutoDiscover covers that MCP
   layer: one passport per configured server, approvals, policy rules, drift, and a pull request gate.
+- **Speaks Footprints' format.** `python -m autodiscover scan --format footprints` exports the MCP servers as
+  Footprints evidence items, names only, as Footprints itself collects them
+  ([details](#scan-from-the-command-line-no-streamlit)).
 - **Credit.** AutoDiscover includes our teammate [Udan M](https://github.com/UdanM)'s agent audit work, ported one
   tested commit at a time and credited in each commit (see
   [Merged from forkit-agent-audit](#merged-from-forkit-agent-audit)).
@@ -47,7 +50,7 @@ going. This repository is where that continues.
 | Status | |
 |---|---|
 | **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf and Codex, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
-| **Quality** | 573 tests (181 for AutoDiscover itself), ruff and CI on every push |
+| **Quality** | 580 tests (188 for AutoDiscover itself), ruff and CI on every push |
 | **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI, and a [GitHub Action](#block-unapproved-mcp-servers-in-pull-requests-github-action) that blocks unapproved MCP servers in pull requests, and a [CycloneDX AI-BOM export](#scan-from-the-command-line-no-streamlit) |
 | **Next** | An in-app approval flow that writes `approvals.json`, so approving a tool no longer means editing JSON by hand |
 
@@ -308,7 +311,7 @@ Requires Python 3.10+. Run everything from the repository root.
 ```bash
 pip install -e ".[dev]" -r requirements.txt
 
-# Full test suite (573 tests, about 30 seconds)
+# Full test suite (580 tests, about 30 seconds)
 python -m pytest -q
 
 # Live demo (or double-click "Start AutoDiscover.cmd" on Windows, ./start-autodiscover.sh elsewhere)
@@ -334,6 +337,9 @@ python -m autodiscover scan --local --include-clients --fail-on never
 
 # The same inventory as a CycloneDX 1.6 AI-BOM, for SBOM and GRC tools
 python -m autodiscover scan --local --format cyclonedx --fail-on never --output ai-bom.cdx.json
+
+# MCP servers as Forkit Footprints evidence (names only, plus passport ID and approval)
+python -m autodiscover scan --local --format footprints --fail-on never --output footprints-evidence.json
 ```
 
 Every tool gets the same passport ID as in the app. In `--repo` mode the ID is built from the config's path inside the
@@ -346,6 +352,14 @@ output is leak-scanned against the raw secret values of the scanned configs befo
 against the official schema in the tests. Each tool is one component whose `bom-ref` is its passport ID. Facts the
 config doesn't state are not invented (no guessed version, package URL, supplier or license): approval, access mode,
 owner, config path, hashes and rule findings travel as `autodiscover:*` properties, `UNKNOWN` included.
+
+`--format footprints` writes the MCP servers in the [evidence format](https://github.com/Forkit-Dev-Core/footprints/blob/main/docs/evidence-format.md)
+of Forkit Footprints, shaped like its collector's result: `mcp-server` items with the server name, client, scope,
+transport and a zoned `observedAt`, the same fields Footprints itself reads. Commands, arguments, environment
+variables, URLs and config paths are never written, as in Footprints. Each item also carries its AutoDiscover
+`passport` ID and `approval` state as context fields, which Footprints' matcher ignores. Fed into Footprints'
+`discover()` next to its own scan, the servers attach to the right tool, for example
+"Claude desktop app: 2 MCP servers: filesystem-mcp, postgres-mcp".
 
 ### Block unapproved MCP servers in pull requests (GitHub Action)
 

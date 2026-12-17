@@ -9,7 +9,8 @@ A headless, read-only scan for scripts and CI::
     python -m autodiscover scan --local --include-clients # this machine (same as the app's real mode)
 
 It prints every tool with its passport ID, its approval state and the
-policy-as-code findings, as text, JSON, Markdown or a CycloneDX 1.6 AI-BOM. Nothing is written to a
+policy-as-code findings, as text, JSON, Markdown, a CycloneDX 1.6 AI-BOM, or
+Forkit Footprints evidence. Nothing is written to a
 registry: the scan is stateless, so it is safe to run on every pull request.
 
 Exit codes: 0 when the gate passes, 1 when it fails (see ``--fail-on``),
@@ -38,6 +39,7 @@ from .engine import (
     _candidates_from_location,
     _leak_kinds,
     _load_config,
+    _now,
     _safe_error,
     discover_tools,
     evaluate_policies,
@@ -94,6 +96,11 @@ def scan_repository(repo: str | Path) -> dict[str, Any]:
     return {"locations": locations, "candidates": candidates, "config_paths": paths}
 
 
+def _local_scope(source_path: str) -> str:
+    """User-level config, or a project's: a workspace config or a Claude Code per-project block."""
+    return "project" if source_path.startswith("<workspace:") or "#projects/" in source_path else "user"
+
+
 def _load_approvals(path: Path | None) -> list[dict[str, Any]]:
     if path is None or not path.exists():
         return []
@@ -129,7 +136,7 @@ def run_scan(
     raw_paths: list[Path] = []
     if repo:
         found = scan_repository(repo)
-        candidates += found["candidates"]
+        candidates += [{**c, "scope": "project"} for c in found["candidates"]]
         locations += found["locations"]
         raw_paths += found["config_paths"]
         if approvals_path is None and (Path(repo) / REPO_APPROVALS).exists():
@@ -146,7 +153,7 @@ def run_scan(
         raw_paths += [Path(c) for c in configs]
     if local:
         summary = scan_local_machine()
-        candidates += summary["candidates"]
+        candidates += [{**c, "scope": _local_scope(c["source_path"])} for c in summary["candidates"]]
         locations += summary["locations"]
         if include_clients:
             from .installed import scan_installed_clients
@@ -158,6 +165,7 @@ def run_scan(
     for cand in sorted(candidates, key=lambda c: (c["source_path"], c["tool_name"], c["passport_id"])):
         state, approval_id = _approval_state(cand["passport_id"], approvals)
         tool = {k: cand.get(k, UNKNOWN) for k in OUTPUT_FIELDS if k != "minted_at"}
+        tool["scope"] = cand.get("scope", UNKNOWN)
         tool["approval"] = state
         tool["approval_id"] = approval_id or UNKNOWN
         tool["policy_findings"] = [
@@ -167,6 +175,7 @@ def run_scan(
         tools.append(tool)
     report = {
         "schema": "autodiscover.scan/v1",
+        "scanned_at": _now(),
         "approvals_file": Path(approvals_path).name if approvals_path else None,
         "locations": [{k: loc.get(k) for k in ("client", "location", "status", "error")} for loc in locations],
         "summary": {
@@ -268,6 +277,9 @@ def render(report: dict[str, Any], fmt: str, passed: bool, reasons: list[str]) -
         return json.dumps(_public(report, passed, reasons), indent=2, sort_keys=True) + "\n"
     if fmt == "markdown":
         return render_markdown(report, passed, reasons)
+    if fmt == "footprints":
+        from .footprints import build_footprints_evidence
+        return json.dumps(build_footprints_evidence(report), indent=2) + "\n"
     if fmt == "cyclonedx":
         from .aibom import build_cyclonedx
         return json.dumps(build_cyclonedx(report), indent=2) + "\n"
@@ -298,8 +310,9 @@ def build_parser() -> argparse.ArgumentParser:
                                                                        "CLIs, apps and editor extensions")
     scan.add_argument("--approvals", help=f"approvals JSON (default with --repo: <repo>/{REPO_APPROVALS})")
     scan.add_argument("--policies", help="policy-as-code JSON (default: the bundled fixtures/policies.json)")
-    scan.add_argument("--format", choices=("text", "json", "markdown", "cyclonedx"), default="text",
-                      help="cyclonedx: a CycloneDX 1.6 AI-BOM of the tools found")
+    scan.add_argument("--format", choices=("text", "json", "markdown", "cyclonedx", "footprints"),
+                      default="text", help="cyclonedx: a CycloneDX 1.6 AI-BOM of the tools found; footprints: "
+                                           "MCP server evidence in Forkit Footprints' evidence format")
     scan.add_argument("--output", help="also write the report to this file")
     scan.add_argument("--summary-file", help="append a Markdown summary to this file (e.g. $GITHUB_STEP_SUMMARY)")
     scan.add_argument("--fail-on", choices=FAIL_ON, default="unapproved",
