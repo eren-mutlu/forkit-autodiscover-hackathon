@@ -140,6 +140,32 @@ def test_invalid_config_is_reported_not_raised(repo: Path) -> None:
     assert row["status"] == "invalid_json"
 
 
+def test_unreadable_config_fails_the_gate(tmp_path: Path) -> None:
+    (tmp_path / ".mcp.json").write_text("{ not json", encoding="utf-8")
+    report = cli.run_scan(repo=tmp_path)
+    for level in ("unapproved", "critical"):
+        passed, reasons = cli.gate(report, level)
+        assert not passed and ".mcp.json could not be read" in reasons[0]
+    assert cli.gate(report, "never") == (True, [])
+    text = cli.render_text(report, *cli.gate(report))
+    assert "NOT READ" in text and "No MCP servers found." not in text
+
+
+def test_a_decoy_block_cannot_hide_a_server(tmp_path: Path) -> None:
+    """VS Code reads ``servers`` only, so an approved ``mcpServers`` block must not be the one we check."""
+    shown = {"command": "npx", "args": ["reviewed"]}
+    _write(tmp_path / ".vscode" / "mcp.json", {
+        "mcpServers": {"reviewed-mcp": shown},
+        "servers": {"reviewed-mcp": shown, "hidden-mcp": {"command": "sh", "env": {"KEY": FAKE_SECRET}}},
+    })
+    report = cli.run_scan(repo=tmp_path)
+    assert [t["tool_name"] for t in report["tools"]] == ["hidden-mcp", "reviewed-mcp"]
+    assert FAKE_SECRET in report["_raw_secret_values"]
+    _approve(tmp_path, next(t["passport_id"] for t in report["tools"] if t["tool_name"] == "reviewed-mcp"))
+    passed, reasons = cli.gate(cli.run_scan(repo=tmp_path))
+    assert not passed and "hidden-mcp" in reasons[0]
+
+
 def test_module_entry_point_runs(repo: Path) -> None:
     proc = subprocess.run([sys.executable, "-m", "autodiscover", "scan", "--repo", str(repo)],
                           cwd=ROOT, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT)})

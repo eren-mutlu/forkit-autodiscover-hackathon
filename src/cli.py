@@ -52,6 +52,7 @@ TOOL_HOME = Path(__file__).resolve().parents[1]
 DEFAULT_POLICIES = TOOL_HOME / "fixtures" / "policies.json"
 REPO_APPROVALS = PurePosixPath(".autodiscover", "approvals.json")
 FAIL_ON = ("unapproved", "critical", "high", "medium", "low", "never")
+UNREAD = ("invalid_json", "invalid_format", "unreadable")
 OUTPUT_FIELDS = (*PASSPORT_EXPORT_FIELDS[:5], "command", *PASSPORT_EXPORT_FIELDS[5:12])
 
 __all__ = ["scan_repository", "run_scan", "gate", "render_text", "render_markdown", "main"]
@@ -193,12 +194,19 @@ def run_scan(
 
 # ── Gate ───────────────────────────────────────────────────────────────────────
 
+def unread_configs(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Config files that exist but could not be parsed or opened."""
+    return [loc for loc in report["locations"] if loc["status"] in UNREAD]
+
+
 def gate(report: dict[str, Any], fail_on: str = "unapproved") -> tuple[bool, list[str]]:
     """Return (passed, reasons). ``unapproved`` fails on any MCP server that is not
-    approved; a severity fails on any finding at that severity or above."""
+    approved; a severity fails on any finding at that severity or above. A config
+    that exists but can't be read fails both: its servers are unknown, not absent."""
     if fail_on == "never":
         return True, []
-    reasons: list[str] = []
+    reasons = [f"{loc['location']} could not be read ({loc['status']}), so its servers were not checked"
+               for loc in unread_configs(report)]
     if fail_on == "unapproved":
         for t in report["tools"]:
             if t["passport_type"] == PASSPORT_TYPE and t["approval"] != "approved":
@@ -229,7 +237,9 @@ def render_text(report: dict[str, Any], passed: bool, reasons: list[str]) -> str
             f"  command   {t['command']}   access {t['access_mode']}",
             f"  rules     {rules}",
         ]
-    if not report["tools"]:
+    unread = unread_configs(report)
+    lines += [f"{loc['location']}  [NOT READ: {loc['status']}]" for loc in unread]
+    if not report["tools"] and not unread:
         lines.append("No MCP servers found.")
     lines += ["", "PASS" if passed else "FAIL"] + [f"  - {r}" for r in reasons]
     return "\n".join(lines) + "\n"

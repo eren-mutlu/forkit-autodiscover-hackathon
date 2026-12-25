@@ -348,7 +348,8 @@ python -m autodiscover scan --local --format footprints --fail-on never --output
 Every tool gets the same passport ID as in the app. In `--repo` mode the ID is built from the config's path inside the
 repository, so it is the same on every checkout and CI runner, and approvals can be committed next to the configs in
 `.autodiscover/approvals.json`. The command exits with `1` when the gate fails: by default when any MCP server is not
-approved, or with `--fail-on high` (or `critical`, `medium`, `low`) on rule findings at that severity or above. The
+approved, or with `--fail-on high` (or `critical`, `medium`, `low`) on rule findings at that severity or above. A config
+file that exists but can't be read also fails the gate, because its servers are unknown rather than absent. The
 output is leak-scanned against the raw secret values of the scanned configs before it is printed.
 
 `--format cyclonedx` exports the inventory as a [CycloneDX 1.6](https://cyclonedx.org/) bill of materials, validated

@@ -25,6 +25,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   them, but the scanner reported them as invalid JSON and listed none of their servers. `--config` also reads
   Codex `config.toml` now.
 
+### Security
+
+- **The gate no longer passes on a config it can't read.** A broken `mcp.json` used to count as "no servers found",
+  so the check went green. It now fails and names the file. `--fail-on never` still only reports.
+- **Both server blocks are checked.** A `.vscode/mcp.json` with an approved `mcpServers` block and a different
+  `servers` block showed only the first, while VS Code runs the second.
+
 ### Changed
 
 - Verified that the bundled Forkit Core is identical to upstream `c3857c2`, the version Footprints pins, and

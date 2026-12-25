@@ -257,6 +257,24 @@ def passport_id_of(record: dict[str, Any]) -> str:
     )
 
 
+_SERVER_KEYS = ("mcpServers", "servers")
+
+
+def _server_entries(data: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Every (name, spec) under ``mcpServers`` and ``servers``, sorted by name.
+
+    A client reads only its own key and ignores the other, so a file with both
+    is read in full: a harmless block can't hide the one the client will use.
+    An entry repeated word for word is listed once.
+    """
+    out: list[tuple[str, Any]] = []
+    for key in _SERVER_KEYS:
+        block = data.get(key)
+        if isinstance(block, dict):
+            out += [item for item in block.items() if item not in out]
+    return sorted(out, key=lambda item: item[0])
+
+
 def _candidates_from_config(
     data: Any, source_path: str, client: str, home: str | None = None
 ) -> list[dict[str, Any]]:
@@ -269,17 +287,11 @@ def _candidates_from_config(
     """
     if not isinstance(data, dict):
         raise ValueError("config root is not a JSON object")
-    servers = data.get("mcpServers")
-    if servers is None:
-        servers = data.get("servers")
-    if not isinstance(servers, dict):
-        servers = {}
-
     def mask(value: str) -> str:
         return _mask_home(value, home) if home else value
 
     candidates: list[dict[str, Any]] = []
-    for tool_name, spec in sorted(servers.items()):
+    for tool_name, spec in _server_entries(data):
         spec = spec if isinstance(spec, dict) else {}
         command = mask(_redact_string(str(spec.get("command") or UNKNOWN)))
         args = [mask(a) for a in _redact_args(list(spec.get("args") or []))]
@@ -904,7 +916,7 @@ def raw_secret_values_from_configs(paths: list[str | Path]) -> list[str]:
             continue
         if not isinstance(data, dict):
             continue
-        blocks = [data.get("mcpServers") or data.get("servers") or {}]
+        blocks = [data.get(key) or {} for key in _SERVER_KEYS]
         if isinstance(data.get("projects"), dict):  # Claude Code per-project servers
             blocks += [p.get("mcpServers") or {} for p in data["projects"].values() if isinstance(p, dict)]
         specs = [spec for b in blocks if isinstance(b, dict) for spec in b.values()]
