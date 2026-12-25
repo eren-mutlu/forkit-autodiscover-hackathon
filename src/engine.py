@@ -547,8 +547,11 @@ def _load_config(path: Path) -> Any:
     if path.suffix.lower() == ".toml":
         try:
             import tomllib
-        except ImportError as exc:  # pragma: no cover - Python < 3.11
-            raise ValueError("TOML configs need Python 3.11+") from exc
+        except ModuleNotFoundError:  # Python 3.10
+            try:
+                import tomli as tomllib
+            except ModuleNotFoundError as exc:
+                raise ValueError("TOML configs need Python 3.11+, or the tomli package on 3.10") from exc
         try:
             data = tomllib.loads(text)
         except tomllib.TOMLDecodeError as exc:

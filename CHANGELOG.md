@@ -24,6 +24,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Config files with `//` or `/* */` comments, trailing commas or a byte order mark are now read. Editors accept
   them, but the scanner reported them as invalid JSON and listed none of their servers. `--config` also reads
   Codex `config.toml` now.
+- Codex `config.toml` is read on Python 3.10 too (through `tomli`). The app and its launchers now ask for Python 3.11,
+  which Streamlit 1.67 needs. They used to accept 3.10 and then fail while installing.
 
 ### Security
 
@@ -51,6 +53,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **SARIF 2.1.0 output** (`--format sarif` and the action's `sarif` output) for GitHub code scanning: unapproved
   servers, unreadable configs and rule findings, each on the server's line in its config. Validated against the
   official schema. Findings in the JSON report now include the rule's `explanation`.
+- CI runs the AutoDiscover tests on Linux, Windows and macOS, with Python 3.10 to 3.13.
 
 ### Changed
 

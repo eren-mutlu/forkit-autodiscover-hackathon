@@ -53,7 +53,7 @@ going. This repository is where that continues.
 | Status | |
 |---|---|
 | **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Codex, Gemini CLI, Kiro, Roo Code and Copilot CLI, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
-| **Quality** | 580 tests (188 for AutoDiscover itself), ruff and CI on every push |
+| **Quality** | 580 tests (188 for AutoDiscover itself), ruff and CI on every push, on Linux, Windows and macOS with Python 3.10 to 3.13 |
 | **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI, and a [GitHub Action](#block-unapproved-mcp-servers-in-pull-requests-github-action) that blocks unapproved MCP servers in pull requests, and a [CycloneDX AI-BOM export](#scan-from-the-command-line-no-streamlit) |
 
 Built by our team with teammate [Udan M](https://github.com/UdanM), on top of
@@ -330,7 +330,7 @@ use `uvx` or `pipx` rather than installing it next to another `forkit-core`.
 
 ### Run the app and the tests
 
-Requires Python 3.10+. Run everything from the repository root.
+The app requires Python 3.11+ (Streamlit does); the `autodiscover` command also runs on 3.10. Run everything from the repository root.
 
 ```bash
 pip install -e ".[dev]" -r requirements.txt

@@ -58,7 +58,7 @@ This version combines our project with our teammate's
 
 The code is at **https://github.com/eren-mutlu/forkit-autodiscover-hackathon**.
 
-To run it on your own computer, you need Python 3.10 or newer:
+To run it on your own computer, you need Python 3.11 or newer:
 
 ```bash
 git clone https://github.com/eren-mutlu/forkit-autodiscover-hackathon

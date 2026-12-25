@@ -6,9 +6,9 @@ cd /d "%~dp0"
 
 set "PY=py -3"
 where py >nul 2>nul || set "PY=python"
-%PY% -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
+%PY% -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" >nul 2>nul
 if errorlevel 1 (
-  echo Python 3.10 or newer is required. Install it from https://www.python.org/downloads/ and try again.
+  echo Python 3.11 or newer is required. Install it from https://www.python.org/downloads/ and try again.
   pause
   exit /b 1
 )
