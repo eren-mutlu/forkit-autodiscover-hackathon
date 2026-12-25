@@ -85,3 +85,33 @@ def test_prompt_injection_tab_shows_both_runs_and_cites_the_flagged_write(monkey
     assert tab.text_area(key="prompt_pair_draft").value == ""
     assert any("Staged for the Cloud VM" in item.value for item in tab.caption)
     assert not any("Live test results" in head.value for head in tab.subheader)
+
+
+def test_approve_in_the_app_then_an_edit_needs_a_new_review():
+    at = AppTest.from_file("../app.py", default_timeout=120).run()
+    _button(at, "Start the demo over").click().run()
+    _button(at, "Set up the demo in one click").click().run()
+
+    def cards():
+        return " ".join(m.value for m in at.markdown if "card-body" in m.value)
+    assert (cards().count(">APPROVED<"), cards().count("WAITING FOR APPROVAL"), cards().count("NO APPROVAL")) == (1, 1, 1)
+
+    _button(at, "Approve tool").click().run()  # no name yet
+    assert any("needs the name" in e.value for e in at.error) and cards().count(">APPROVED<") == 1
+
+    pid = next(p for p in at.selectbox(key="approve_tool").options if p.startswith("filesystem-mcp"))
+    at.selectbox(key="approve_tool").select(pid).run()
+    at.text_input(key="approve_by").set_value("Ada").run()
+    actions = next(m for m in at.multiselect if m.label == "Actions it may take")
+    actions.set_value(["fs.write_file"]).run()
+    _button(at, "Approve tool").click().run()
+    assert not at.exception and any("approved by Ada" in s.value for s in at.success)
+
+    at.selectbox(key="ev_select").set_value("evt-0002").run()
+    at.checkbox(key="consent_evt-0002").check().run()
+    _button(at, "Link action to tool").click().run()
+    assert any("Approved in" in m.value and "local_approvals.json" in m.value for m in at.markdown)
+
+    _button(at, "Withdraw approval").click().run()
+    assert not at.exception and not any(b.label == "Withdraw approval" for b in at.button)
+    _button(at, "Start the demo over").click().run()

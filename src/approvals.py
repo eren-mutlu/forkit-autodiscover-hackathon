@@ -38,7 +38,7 @@ def build_record(tool: dict[str, Any], approved_by: str, actions: list[str] | No
     """An approval of this tool with the settings it has now."""
     approved_by, note = approved_by.strip(), note.strip()
     if not approved_by:
-        raise ApprovalError("an approval needs the name of the person who approves it")
+        raise ApprovalError("An approval needs the name of the person who approves it.")
     record = {
         "approval_id": "appr-" + HashEngine.hash_dict({"p": tool["passport_id"], "c": tool["config_hash"]})[:12],
         "passport_id": tool["passport_id"],

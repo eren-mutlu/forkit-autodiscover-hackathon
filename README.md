@@ -55,7 +55,6 @@ going. This repository is where that continues.
 | **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Codex, Gemini CLI, Kiro, Roo Code and Copilot CLI, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
 | **Quality** | 580 tests (188 for AutoDiscover itself), ruff and CI on every push |
 | **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI, and a [GitHub Action](#block-unapproved-mcp-servers-in-pull-requests-github-action) that blocks unapproved MCP servers in pull requests, and a [CycloneDX AI-BOM export](#scan-from-the-command-line-no-streamlit) |
-| **Next** | An in-app approval flow that writes `approvals.json`, so approving a tool no longer means editing JSON by hand |
 
 Built by our team with teammate [Udan M](https://github.com/UdanM), on top of
 [Forkit Core](https://github.com/Forkit-Dev-Core/Forkit_Dev). Passport IDs come from Forkit Core's own
@@ -592,7 +591,11 @@ All credentials in the fixtures are fake (`FAKE_..._DO_NOT_USE`).
   covers stdio MCP servers and agents that report to the collector; there is no hook inside closed clients.
 - The activity timeline is only as complete as its observer. The pilot sees its own workspace around each
   worker; it does not enforce OS permissions and is not a tamper-proof host monitor.
-- Approvals come from JSON files; there is no in-app approval flow yet.
+- Approvals given in the app are kept in the app's own store (`local_approvals.json`, included in the audit ZIP). They
+  don't change `approvals.json`; for a repository, use `python -m autodiscover approve`. The approver's name is typed
+  in, not verified: AutoDiscover has no sign-in.
+- Event linking checks an action against the tool's approved actions, not against later settings edits. Those show up
+  in Changes, on the tool's card and in the gate.
 - Linking is idempotent per (`event_id`, `passport_id`).
 
 ## Merged from forkit-agent-audit

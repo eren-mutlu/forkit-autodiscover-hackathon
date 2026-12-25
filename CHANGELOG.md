@@ -42,6 +42,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **`python -m autodiscover approve <tool> --by <name>`** records an approval in `.autodiscover/approvals.json`, pinned
   to the tool's current settings. `--all`, `--action` and `--note` are optional. It refuses an ambiguous name.
+- **Approve a tool in the app.** Passports has an approval panel: pick a registered tool, enter your name and the
+  actions it may take. Every card shows its approval state, including "changed since approval". Approvals given there
+  stay in the app's own store, can be withdrawn, and are part of the audit ZIP.
 
 ### Changed
 

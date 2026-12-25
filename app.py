@@ -45,6 +45,7 @@ from src.engine import (
     UNKNOWN,
     AutoDiscoverEngine,
     build_audit_bundle,
+    changed_since_approval,
     known_config_locations,
     raw_secret_values_from_configs,
     render_audit_markdown,
@@ -343,6 +344,59 @@ def found_on_html(pid: str) -> str:
     return f'<span class="mono">{"demo fixtures" if demo_mode() else html.escape(label)}</span>'
 
 
+def approval_badge(tool: dict[str, Any]) -> str:
+    state = engine().approval_state(tool)
+    if state == "approved":
+        return badge("APPROVED", "ok")
+    if changed_since_approval(tool["passport_id"], engine().approvals(), tool.get("config_hash")):
+        return badge("CHANGED SINCE APPROVAL", "bad")
+    return badge("WAITING FOR APPROVAL", "warn") if state == "pending" else badge("NO APPROVAL", "bad")
+
+
+def approval_file(approval_id: str) -> str:
+    """Which file holds this approval: the committed one, or the app's own."""
+    eng_ = engine()
+    local = any(a.get("approval_id") == approval_id for a in eng_.local_approvals())
+    path = eng_.local_approvals_path if local else eng_.approvals_path
+    return path.relative_to(ROOT).as_posix()
+
+
+def approval_panel(registered: list[dict[str, Any]]) -> None:
+    """Approve a registered tool, or take an approval given here back."""
+    st.markdown("#### Approve a tool")
+    st.caption("Registering a tool says it exists. Approving it says a person reviewed it and allows it, with the "
+               "settings it has now. If someone edits those settings, the approval stops counting.")
+    if not registered:
+        st.info("Register a tool first, then you can approve it here.")
+        return
+    eng_ = engine()
+    by_id = {c["passport_id"]: c for c in registered}
+    with st.container(border=True):
+        pid = st.selectbox("Tool to approve", list(by_id), key="approve_tool",
+                           format_func=lambda p: f"{by_id[p]['tool_name']} · {by_id[p]['source_path']}")
+        who = st.text_input("Your name", key="approve_by", max_chars=80)
+        seen = [] if real_mode() else sorted({
+            e["tool_call"] for e in load_events()
+            if (e.get("source") or {}).get("server_name") == by_id[pid]["tool_name"]})
+        actions = st.multiselect("Actions it may take", seen, key=f"approve_actions_{pid}", accept_new_options=True,
+                                 help="Actions left out are still flagged as having no approval.")
+        left, right = st.columns(2)
+        if left.button("Approve tool", type="primary", width="stretch"):
+            try:
+                eng_.approve_tool(by_id[pid], who, actions)
+                refresh_policies()
+                st.session_state.flash = ("success", f"{by_id[pid]['tool_name']} approved by {who.strip()}.")
+            except ValueError as exc:
+                st.session_state.flash = ("error", str(exc))
+            st.rerun()
+        mine = any(a.get("passport_id") == pid for a in eng_.local_approvals())
+        if mine and right.button("Withdraw approval", width="stretch"):
+            eng_.withdraw_approval(pid)
+            refresh_policies()
+            st.session_state.flash = ("success", f"Approval of {by_id[pid]['tool_name']} withdrawn.")
+            st.rerun()
+
+
 def short(pid: str) -> str:
     return pid[:12] + "…"
 
@@ -630,7 +684,7 @@ with st.sidebar:
     stamp = audit["generated_at"][:19].replace("-", "").replace(":", "") + "Z"
     base = f"autodiscover-audit-{'local' if real_mode() else 'agents' if agents_mode() else 'demo'}-{stamp}"
     try:
-        bundle = build_audit_bundle(audit, eng.data_dir, inputs=[APPROVALS_FILE, eng.policies_path])
+        bundle = build_audit_bundle(audit, eng.data_dir, inputs=[eng.approvals_path, eng.local_approvals_path, eng.policies_path])
     except PermissionError as exc:
         st.error(f"{exc}. Fix the leak, then the download returns.")
     else:
@@ -986,6 +1040,7 @@ with tab2:
                     f'<div class="card-body">'
                     f'<div class="card-head"><h4>{html.escape(c["tool_name"])}</h4><span>{changed}{status}</span></div>'
                     f'{warn}'
+                    f'<div class="kv"><b>Approval</b>{approval_badge(c)}</div>'
                     f'<div class="kv"><b>Policy</b><span>{rule_badges(c.get("policy_findings", [])) or "none"}</span></div>'
                     f'<div class="kv"><b>Client</b>{value_badge(c["client"])}</div>'
                     f'<div class="kv"><b>Config file</b>{value_badge(c["source_path"])}</div>'
@@ -1018,6 +1073,8 @@ with tab2:
                 + " vs. ".join(f"`{c['tool_name']}` @ `{c['source_path']}` → `{short(c['passport_id'])}`" for c in pg)
                 + ". Same name, different provenance, so they get different passport IDs."
             )
+
+        approval_panel([c for c in candidates if c["passport_id"] in passports])
 
 # ── Changes ─────────────────────────────────────────────────────
 
@@ -1219,7 +1276,7 @@ with tab4:
                 f'<div class="kv"><b>Approval</b>{appr} '
                 f'{"" if link["approval_id"] == UNKNOWN else value_badge(link["approval_id"])} '
                 f'<span class="muted">{"Approved in" if link["approval_status"] == APPROVED else "No approval on file in"} '
-                f'{html.escape(eng.approvals_path.relative_to(ROOT).as_posix())}</span></div>'
+                f'{html.escape(approval_file(link["approval_id"]))}</span></div>'
                 f'<div class="kv"><b>Runtime consent</b>{value_badge(link["runtime_consent_id"])}'
                 f'{" <span class=muted>The event log does not say whether the user agreed.</span>" if link["runtime_consent_id"] == UNKNOWN else ""}</div>'
                 f'<div class="kv"><b>Link consent</b>{badge("GRANTED", "ok")} <span class="muted">You ticked the consent box.</span></div>'

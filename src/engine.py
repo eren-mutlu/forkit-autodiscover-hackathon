@@ -922,6 +922,7 @@ def evaluate_policies(
 
 STORE_FILES = ("passports.json", "metadata_changes.json", "linked_events.json", "incidents.json",
                "policy_findings.json", "review_queue.json", "activity_findings.json", "log_checkpoints.json")
+LOCAL_APPROVALS = "local_approvals.json"  # exported under inputs/, next to approvals.json
 PASSPORT_EXPORT_FIELDS = (
     "passport_id", "passport_type", "tool_name", "source_path", "client", "owner", "version",
     "access_mode", "transport", "enabled", "provenance_hash", "config_hash", "minted_at",
@@ -1201,6 +1202,7 @@ class AutoDiscoverEngine:
       incidents.json         [incident]                out-of-expected-behaviour
       metadata_changes.json  [change]                  config drift on known tools
       policy_findings.json   [finding]                 policy-as-code results
+      local_approvals.json   {approvals: [record]}     approvals given in the app
     """
 
     def __init__(
@@ -1222,6 +1224,7 @@ class AutoDiscoverEngine:
         self.review_path = self.data_dir / "review_queue.json"
         self.activity_path = self.data_dir / "activity_findings.json"
         self.checkpoints_path = self.data_dir / "log_checkpoints.json"
+        self.local_approvals_path = self.data_dir / LOCAL_APPROVALS
 
     # ── Reads ──────────────────────────────────────────────────────────────────
 
@@ -1314,7 +1317,38 @@ class AutoDiscoverEngine:
         return _read_json(self.changes_path, [])
 
     def approvals(self) -> list[dict[str, Any]]:
-        return _read_json(self.approvals_path, {"approvals": []}).get("approvals", [])
+        """Approvals on file, plus the ones given in the app for this store."""
+        return (_read_json(self.approvals_path, {"approvals": []}).get("approvals", [])
+                + self.local_approvals())
+
+    def local_approvals(self) -> list[dict[str, Any]]:
+        return _read_json(self.local_approvals_path, {"approvals": []}).get("approvals", [])
+
+    def approval_state(self, tool: dict[str, Any]) -> str:
+        """approved, pending (including "changed since it was approved") or missing."""
+        return _approval_state(tool["passport_id"], self.approvals(), tool.get("config_hash"))[0]
+
+    def approve_tool(self, tool: dict[str, Any], approved_by: str, actions: list[str] | None = None) -> dict[str, Any]:
+        """Approve a registered tool with its current settings, in this store only.
+
+        The committed approvals file is never written. Raises ValueError for a
+        tool without a passport or an empty name.
+        """
+        from .approvals import build_record, save_approvals
+        if tool["passport_id"] not in self.passports():
+            raise ValueError("Register the tool before approving it.")
+        record = build_record(tool, approved_by, actions)
+        save_approvals(self.local_approvals_path, [record])
+        return record
+
+    def withdraw_approval(self, passport_id: str) -> bool:
+        """Remove an approval given in the app. Approvals from the file are not touched."""
+        records = self.local_approvals()
+        kept = [r for r in records if r.get("passport_id") != passport_id]
+        if len(kept) == len(records):
+            return False
+        _write_json(self.local_approvals_path, {"approvals": kept})
+        return True
 
     def policies(self) -> list[dict[str, Any]]:
         return load_policies(self.policies_path)
@@ -1453,7 +1487,7 @@ class AutoDiscoverEngine:
 
         # Leak scan over every store file (by name only; values never echoed).
         leaks, scanned = [], []
-        for name in STORE_FILES:
+        for name in (*STORE_FILES, LOCAL_APPROVALS):
             f = store / name
             if f.is_file():
                 scanned.append(name)
