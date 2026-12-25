@@ -40,6 +40,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   CLI, Kiro and Roo Code project configs in repositories, so the pull request gate covers them too. Gemini's
   `httpUrl` is read as the server's endpoint.
 
+- **`python -m autodiscover approve <tool> --by <name>`** records an approval in `.autodiscover/approvals.json`, pinned
+  to the tool's current settings. `--all`, `--action` and `--note` are optional. It refuses an ambiguous name.
+
 ### Changed
 
 - Verified that the bundled Forkit Core is identical to upstream `c3857c2`, the version Footprints pins, and

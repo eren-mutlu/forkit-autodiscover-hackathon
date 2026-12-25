@@ -7,11 +7,12 @@ A headless, read-only scan for scripts and CI::
     python -m autodiscover scan --repo .                  # MCP configs committed to a repository
     python -m autodiscover scan --config path/to/mcp.json # explicit config files
     python -m autodiscover scan --local --include-clients # this machine (same as the app's real mode)
+    python -m autodiscover approve github-mcp --by "Ada"  # record a review in .autodiscover/approvals.json
 
 It prints every tool with its passport ID, its approval state and the
 policy-as-code findings, as text, JSON, Markdown, a CycloneDX 1.6 AI-BOM, or
 Forkit Footprints evidence. Nothing is written to a
-registry: the scan is stateless, so it is safe to run on every pull request.
+registry: ``scan`` is stateless, so it is safe to run on every pull request.
 
 Exit codes: 0 when the gate passes, 1 when it fails (see ``--fail-on``),
 2 on a usage or input error (bad policy file, unreadable approvals).
@@ -29,6 +30,7 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .approvals import ApprovalError, build_record, save_approvals, select_tools
 from .engine import (
     _WORKSPACE_CONFIGS,
     PASSPORT_EXPORT_FIELDS,
@@ -272,8 +274,8 @@ def render_markdown(report: dict[str, Any], passed: bool, reasons: list[str]) ->
         out.append("")
     if not passed and any(t["approval"] != "approved" for t in report["tools"]):
         out += [
-            "To approve a tool, add a record with its full passport ID to `.autodiscover/approvals.json` "
-            "(see the scan's JSON output for the IDs).",
+            "To approve a tool after reviewing it, run `python -m autodiscover approve <tool> --by <your name>` in "
+            "the repository and commit `.autodiscover/approvals.json`.",
             "",
         ]
     return "\n".join(out) + "\n"
@@ -330,11 +332,49 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--fail-on", choices=FAIL_ON, default="unapproved",
                       help="unapproved (default): fail if any MCP server is not approved; a severity: fail on "
                            "findings at or above it; never: always exit 0")
+    approve = sub.add_parser("approve", help="record that you reviewed and approve a repository's MCP servers")
+    approve.add_argument("tools", nargs="*", metavar="TOOL", help="tool name or passport ID (first 8+ characters)")
+    approve.add_argument("--all", action="store_true", help="approve every MCP server that is not approved yet")
+    approve.add_argument("--by", required=True, help="who approves, for example a name or team")
+    approve.add_argument("--repo", default=".", help="repository folder (default: the current one)")
+    approve.add_argument("--approvals", help=f"approvals JSON to write (default: <repo>/{REPO_APPROVALS})")
+    approve.add_argument("--action", action="append", default=[], metavar="CALL",
+                         help="runtime action the tool may take, e.g. fs.read_file (repeatable, '*' for any)")
+    approve.add_argument("--note", default="", help="why it was approved")
     return parser
+
+
+def approve_tools(args: argparse.Namespace) -> int:
+    """Approve servers with the settings they have now, and say what was approved."""
+    if bool(args.tools) == args.all:
+        raise InputError("name the tools to approve, or use --all")
+    path = Path(args.approvals) if args.approvals else Path(args.repo) / REPO_APPROVALS
+    report = run_scan(repo=args.repo, approvals_path=path)
+    open_tools = [t for t in report["tools"] if t["approval"] != "approved"]
+    try:
+        chosen = open_tools if args.all else select_tools(report["tools"], args.tools)
+        records = [build_record(t, args.by, args.action, args.note) for t in chosen]
+        if records:
+            save_approvals(path, records)
+    except ApprovalError as exc:
+        raise InputError(str(exc)) from exc
+    for t in chosen:
+        print(f"approved {t['tool_name']} in {t['source_path']} (passport {t['passport_id'][:16]}…)")
+    print(f"{len(chosen)} approval(s) written to {path}" if chosen else "Nothing to approve.")
+    for loc in unread_configs(report):
+        print(f"autodiscover: {loc['location']} could not be read ({loc['status']}), its servers were not approved",
+              file=sys.stderr)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "approve":
+        try:
+            return approve_tools(args)
+        except InputError as exc:
+            print(f"autodiscover: {exc}", file=sys.stderr)
+            return 2
     try:
         report = run_scan(repo=args.repo, configs=args.config, local=args.local,
                           include_clients=args.include_clients, approvals_path=args.approvals,

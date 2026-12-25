@@ -11,3 +11,11 @@ Try them locally from the repository root:
 python -m autodiscover scan --repo examples/mcp-gate/approved     # exit 0
 python -m autodiscover scan --repo examples/mcp-gate/unapproved   # exit 1
 ```
+
+Approve the blocked one in a copy, and its gate passes until someone edits the server:
+
+```bash
+cp -r examples/mcp-gate/unapproved /tmp/gate-demo
+python -m autodiscover approve postgres-mcp --repo /tmp/gate-demo --by "Your name"
+python -m autodiscover scan --repo /tmp/gate-demo                 # exit 0
+```

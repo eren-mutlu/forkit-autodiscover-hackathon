@@ -389,11 +389,17 @@ jobs:
           fail-on: unapproved   # or critical / high / medium / low / never
 ```
 
-To approve a server, add its passport ID to `.autodiscover/approvals.json` in the same repository (see
-[`examples/mcp-gate/`](examples/mcp-gate/)). The ID only changes if the server's name, command or config file
-changes, so editing its arguments later is drift on the same passport, not a new tool. To have such an edit reviewed
-too, pin the approval: add the tool's `config_hash` from the JSON scan output to its record. The approval then covers
-only that command, arguments, URL and set of env and header names, and the gate fails after any change to them. This repository runs the
+To approve a server after reviewing it, run this in your repository and commit the file it writes,
+`.autodiscover/approvals.json` (see [`examples/mcp-gate/`](examples/mcp-gate/)):
+
+```bash
+python -m autodiscover approve github-mcp --by "Ada Lovelace" --note "read-only token, reviewed in #42"
+```
+
+The record holds the server's passport ID and a `config_hash` of its settings. The ID only changes if the server's name,
+command or config file changes. The hash covers its arguments, URL and set of env and header names too, so editing any
+of them later makes the gate ask for a new review. A record without `config_hash` covers the server whatever its
+settings. When two servers share a name, the command refuses to guess and lists their passport IDs. This repository runs the
 action on itself in [`autodiscover-gate.yml`](.github/workflows/autodiscover-gate.yml): the approved example passes
 and the unapproved one is blocked.
 
