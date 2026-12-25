@@ -1,0 +1,8 @@
+- id: autodiscover-mcp-gate
+  name: AutoDiscover MCP gate
+  description: Stop a commit that adds or changes an MCP server nobody approved.
+  entry: autodiscover scan --repo .
+  language: python
+  pass_filenames: false
+  files: >-
+    ^(\.vscode/mcp\.json|\.cursor/mcp\.json|\.mcp\.json|\.codex/config\.toml|\.gemini/settings\.json|\.kiro/settings/mcp\.json|\.roo/mcp\.json|\.autodiscover/approvals\.json)$

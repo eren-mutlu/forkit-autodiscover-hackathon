@@ -47,6 +47,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   stay in the app's own store, can be withdrawn, and are part of the audit ZIP.
 - **Installable command.** `pipx install git+https://github.com/eren-mutlu/forkit-autodiscover-hackathon` (or `uvx`)
   gives an `autodiscover` command that works in any folder. CI installs the built wheel and runs it.
+- **pre-commit hook** `autodiscover-mcp-gate`: the same gate on the developer's machine, before the commit exists.
 
 ### Changed
 

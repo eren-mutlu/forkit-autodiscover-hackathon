@@ -425,6 +425,20 @@ settings. When two servers share a name, the command refuses to guess and lists 
 action on itself in [`autodiscover-gate.yml`](.github/workflows/autodiscover-gate.yml): the approved example passes
 and the unapproved one is blocked.
 
+### Block them before they are committed (pre-commit)
+
+The same check as a [pre-commit](https://pre-commit.com) hook. It runs only when a commit touches an MCP config or the
+approvals file:
+
+```yaml
+# .pre-commit-config.yaml in your repository
+repos:
+  - repo: https://github.com/eren-mutlu/forkit-autodiscover-hackathon
+    rev: main   # better: a commit SHA. "pre-commit autoupdate --freeze" writes one for you
+    hooks:
+      - id: autodiscover-mcp-gate
+```
+
 ### Acceptance tests
 
 | Test | Proves |
