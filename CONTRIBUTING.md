@@ -1,3 +1,41 @@
+# Contributing
+
+This repository holds **AutoDiscover** (`src/`, `autodiscover/`, `app.py`, `action.yml`) and a copy of **Forkit Core**
+(`forkit*/`, `web/`). For AutoDiscover, start here. For Forkit Core, open your change
+[upstream](https://github.com/Forkit-Dev-Core/Forkit_Dev): the copy here stays identical to it.
+
+## Contributing to AutoDiscover
+
+```bash
+python -m pip install -e ".[dev]" -r requirements.txt   # Python 3.11+
+python -m pytest -q
+ruff check .
+```
+
+Tests use fake homes and fake secrets (`FAKE_..._DO_NOT_USE`), so they never read your own configs.
+
+### Add support for an MCP client
+
+This is the most useful first contribution, and usually a few lines in [`src/engine.py`](src/engine.py):
+
+1. Find the client's own documentation for its config path and format. Link it in the pull request.
+2. A config in the user's home: add `(client, base, path parts)` to `_LOCATIONS` for Windows, macOS and Linux.
+   A config committed to repositories: add it to `_WORKSPACE_CONFIGS`, and to `files` in
+   [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml) (a test fails if you forget).
+3. If the servers aren't under `mcpServers` or `servers`, or the endpoint isn't `url`, extend `_SERVER_KEYS` or `_url`.
+4. Add a test to `tests/test_wider_discovery.py` with a fake config, including a fake secret that must not show up.
+
+No time for code? [Open a client request](../../issues/new?template=mcp_client.yml) with the path and a sample.
+
+### Rules every change keeps
+
+- **Never guess.** A fact the config doesn't state is `UNKNOWN`.
+- **No secrets.** Values are redacted before anything is hashed, stored or printed, and every output is leak-scanned.
+- **Passport IDs are stable.** Don't change the inputs of `derive_passport_id`: people have approvals committed against
+  those IDs. New facts belong in `config_hash` or a separate record.
+- **The gate fails closed.** If something can't be checked, it doesn't pass.
+- **Nothing found in a config is executed.**
+
 # Contributing to Forkit Core
 
 Forkit Core is the **local-first, independent Apache-2.0 AI Passport identity layer**.

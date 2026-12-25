@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a reproducible bug in Forkit Dev Core
+about: Report a reproducible bug in AutoDiscover or Forkit Core
 title: "[bug] "
 labels: bug
 assignees: ""
@@ -13,9 +13,12 @@ assignees: ""
 - OS:
 - Python version:
 - Node version if relevant:
-- Forkit Dev Core version or commit:
+- AutoDiscover or Forkit Core version or commit:
+- AI client, if the bug is about finding its tools:
 
 ## Reproduction
+
+<!-- Remove tokens, internal URLs and user names from configs and scan output. -->
 
 ## Expected behavior
 

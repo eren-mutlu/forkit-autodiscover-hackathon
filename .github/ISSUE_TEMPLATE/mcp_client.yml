@@ -1,0 +1,43 @@
+name: Support another MCP client
+description: Tell us where a client keeps its MCP servers, so AutoDiscover can find them.
+title: "[client] "
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      placeholder: "Name and version"
+    validations:
+      required: true
+  - type: textarea
+    id: path
+    attributes:
+      label: Where is its MCP config?
+      description: Path per operating system, and the path inside a repository if it supports project configs.
+      placeholder: |
+        macOS and Linux: ~/.example/mcp.json
+        Windows: %USERPROFILE%/.example/mcp.json
+        Project: .example/mcp.json
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A small sample config
+      description: Replace every key, token, URL and user name with a made-up value before you paste it.
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Link to the client's documentation
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you submit
+      options:
+        - label: The sample contains no real credentials, internal addresses or personal data.
+          required: true
