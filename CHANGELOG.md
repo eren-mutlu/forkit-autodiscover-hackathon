@@ -48,6 +48,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Installable command.** `pipx install git+https://github.com/eren-mutlu/forkit-autodiscover-hackathon` (or `uvx`)
   gives an `autodiscover` command that works in any folder. CI installs the built wheel and runs it.
 - **pre-commit hook** `autodiscover-mcp-gate`: the same gate on the developer's machine, before the commit exists.
+- **SARIF 2.1.0 output** (`--format sarif` and the action's `sarif` output) for GitHub code scanning: unapproved
+  servers, unreadable configs and rule findings, each on the server's line in its config. Validated against the
+  official schema. Findings in the JSON report now include the rule's `explanation`.
 
 ### Changed
 

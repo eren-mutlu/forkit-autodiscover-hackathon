@@ -10,8 +10,8 @@ A headless, read-only scan for scripts and CI::
     python -m autodiscover approve github-mcp --by "Ada"  # record a review in .autodiscover/approvals.json
 
 It prints every tool with its passport ID, its approval state and the
-policy-as-code findings, as text, JSON, Markdown, a CycloneDX 1.6 AI-BOM, or
-Forkit Footprints evidence. Nothing is written to a
+policy-as-code findings, as text, JSON, Markdown, SARIF, a CycloneDX 1.6 AI-BOM,
+or Forkit Footprints evidence. Nothing is written to a
 registry: ``scan`` is stateless, so it is safe to run on every pull request.
 
 Exit codes: 0 when the gate passes, 1 when it fails (see ``--fail-on``),
@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -118,6 +119,24 @@ def _load_approvals(path: Path | None) -> list[dict[str, Any]]:
     return [a for a in approvals if isinstance(a, dict)]
 
 
+def _server_lines(paths: list[Path], tools: list[dict[str, Any]], root: Path | None) -> dict[str, int]:
+    """passport_id -> line of the server's entry, only where its name appears as a key exactly once."""
+    lines: dict[str, int] = {}
+    for path in paths if root else []:
+        label = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8-sig")
+        for tool in tools:
+            if tool["source_path"] == label:
+                name = tool["tool_name"]
+                quoted, bare = re.escape(json.dumps(name, ensure_ascii=False)), re.escape(name)
+                pattern = (rf"^\s*\[mcp_servers\.(?:{quoted}|{bare})\]" if path.suffix == ".toml"
+                           else rf"{quoted}\s*:")
+                hits = list(re.finditer(pattern, text, re.MULTILINE))
+                if len(hits) == 1:
+                    lines[tool["passport_id"]] = text.count("\n", 0, hits[0].end()) + 1
+    return lines
+
+
 def run_scan(
     repo: str | Path | None = None,
     configs: list[str | Path] | None = None,
@@ -174,7 +193,7 @@ def run_scan(
         tool["approval_id"] = approval_id or UNKNOWN
         tool["changed_since_approval"] = changed_since_approval(cand["passport_id"], approvals, cand["config_hash"])
         tool["policy_findings"] = [
-            {k: f[k] for k in ("rule_id", "severity", "title", "evidence")}
+            {k: f[k] for k in ("rule_id", "severity", "title", "evidence", "explanation")}
             for f in findings if f["passport_id"] == cand["passport_id"]
         ]
         tools.append(tool)
@@ -192,6 +211,7 @@ def run_scan(
         },
         "tools": tools,
     }
+    report["_lines"] = _server_lines(raw_paths, tools, Path(repo) if repo else None)
     report["_raw_secret_values"] = raw_secret_values_from_configs(raw_paths)
     return report
 
@@ -295,6 +315,9 @@ def render(report: dict[str, Any], fmt: str, passed: bool, reasons: list[str]) -
     if fmt == "footprints":
         from .footprints import build_footprints_evidence
         return json.dumps(build_footprints_evidence(report), indent=2) + "\n"
+    if fmt == "sarif":
+        from .sarif import build_sarif
+        return json.dumps(build_sarif(report, report.get("_path_prefix", "")), indent=2) + "\n"
     if fmt == "cyclonedx":
         from .aibom import build_cyclonedx
         return json.dumps(build_cyclonedx(report), indent=2) + "\n"
@@ -324,9 +347,12 @@ def build_parser() -> argparse.ArgumentParser:
                                                                        "CLIs, apps and editor extensions")
     scan.add_argument("--approvals", help=f"approvals JSON (default with --repo: <repo>/{REPO_APPROVALS})")
     scan.add_argument("--policies", help="policy-as-code JSON (default: the bundled fixtures/policies.json)")
-    scan.add_argument("--format", choices=("text", "json", "markdown", "cyclonedx", "footprints"),
+    scan.add_argument("--format", choices=("text", "json", "markdown", "cyclonedx", "footprints", "sarif"),
                       default="text", help="cyclonedx: a CycloneDX 1.6 AI-BOM of the tools found; footprints: "
-                                           "MCP server evidence in Forkit Footprints' evidence format")
+                                           "MCP server evidence in Forkit Footprints' evidence format; sarif: findings "
+                                           "for GitHub code scanning")
+    scan.add_argument("--sarif-root", help="with --format sarif: folder the file paths are relative to, when it is a "
+                                           "parent of --repo (default: --repo itself)")
     scan.add_argument("--output", help="also write the report to this file")
     scan.add_argument("--summary-file", help="append a Markdown summary to this file (e.g. $GITHUB_STEP_SUMMARY)")
     scan.add_argument("--fail-on", choices=FAIL_ON, default="unapproved",
@@ -379,6 +405,12 @@ def main(argv: list[str] | None = None) -> int:
         report = run_scan(repo=args.repo, configs=args.config, local=args.local,
                           include_clients=args.include_clients, approvals_path=args.approvals,
                           policies_path=args.policies)
+        if args.sarif_root and args.repo:
+            try:
+                prefix = Path(args.repo).resolve().relative_to(Path(args.sarif_root).resolve())
+            except ValueError as exc:
+                raise InputError("--sarif-root must be --repo or one of its parent folders") from exc
+            report["_path_prefix"] = "" if prefix == Path(".") else prefix.as_posix()
         passed, reasons = gate(report, args.fail_on)
         text = safe_render(report, args.format, passed, reasons)
         summary = safe_render(report, "markdown", passed, reasons) if args.summary_file else None

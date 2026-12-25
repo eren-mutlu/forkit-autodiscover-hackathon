@@ -425,6 +425,28 @@ settings. When two servers share a name, the command refuses to guess and lists 
 action on itself in [`autodiscover-gate.yml`](.github/workflows/autodiscover-gate.yml): the approved example passes
 and the unapproved one is blocked.
 
+#### Show the findings in GitHub's Security tab
+
+The action also writes a SARIF file. Give the step an `id` and upload the file, and each unapproved server becomes
+a code scanning alert on its line in the config file. `if: always()` matters, because the gate step has failed by then:
+
+```yaml
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: eren-mutlu/forkit-autodiscover-hackathon@main
+        id: gate
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: ${{ steps.gate.outputs.sarif }}
+          category: autodiscover
+```
+
+Without the action, `autodiscover scan --repo . --format sarif` prints the same file for any tool that reads SARIF 2.1.0.
+
 ### Block them before they are committed (pre-commit)
 
 The same check as a [pre-commit](https://pre-commit.com) hook. It runs only when a commit touches an MCP config or the

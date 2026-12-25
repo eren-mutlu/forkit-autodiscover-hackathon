@@ -29,6 +29,9 @@ outputs:
   aibom:
     description: Path to a CycloneDX 1.6 AI-BOM of the MCP servers found.
     value: ${{ steps.scan.outputs.aibom }}
+  sarif:
+    description: Path to a SARIF 2.1.0 file of the findings, for github/codeql-action/upload-sarif.
+    value: ${{ steps.scan.outputs.sarif }}
 
 runs:
   using: composite
@@ -56,7 +59,13 @@ runs:
         aibom="$RUNNER_TEMP/autodiscover-aibom.cdx.json"
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "aibom=$aibom" >> "$GITHUB_OUTPUT"
+        sarif="$RUNNER_TEMP/autodiscover.sarif"
+        echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
         python -m autodiscover "${args[@]}" --format cyclonedx --fail-on never --output "$aibom" > /dev/null
+        # Paths in the SARIF file must start at the repository root, even when a subfolder is scanned.
+        sarif_args=(--format sarif --fail-on never --output "$sarif")
+        case "$(resolve "$AD_PATH")/" in "$AD_WORKSPACE"/*) sarif_args+=(--sarif-root "$AD_WORKSPACE") ;; esac
+        python -m autodiscover "${args[@]}" "${sarif_args[@]}" > /dev/null
         status=0
         python -m autodiscover "${args[@]}" --output "$report" --summary-file "$GITHUB_STEP_SUMMARY" > /dev/null || status=$?
         python -m autodiscover "${args[@]}" --format text || true

@@ -35,9 +35,14 @@ jobs:
       - name: Check the unapproved run was blocked
         env:
           OUTCOME: ${{ steps.unapproved.outcome }}
+          SARIF: ${{ steps.unapproved.outputs.sarif }}
         run: |
           if [ "$OUTCOME" != "failure" ]; then
             echo "The gate let an unapproved MCP server through." >&2
             exit 1
           fi
           echo "The unapproved MCP server was blocked, as expected."
+          # The findings are still written for a failed run, with paths from the repository root.
+          jq -e '.runs[0].results[] | select(.ruleId == "MCP-UNAPPROVED")
+                 | .locations[0].physicalLocation.artifactLocation.uri
+                 | . == "examples/mcp-gate/unapproved/.vscode/mcp.json"' "$SARIF"
