@@ -29,6 +29,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **The gate no longer passes on a config it can't read.** A broken `mcp.json` used to count as "no servers found",
   so the check went green. It now fails and names the file. `--fail-on never` still only reports.
+- **Approvals can be pinned to a tool's settings.** Editing a server's arguments or URL keeps its passport ID by
+  design, so an approved `npx` server could be pointed at another package and still pass. An approval with a
+  `config_hash` (shown in the JSON scan output) now covers only those settings; after an edit the tool is `pending`
+  and the gate says it changed since it was approved. Approvals without the field work as before.
 - **Both server blocks are checked.** A `.vscode/mcp.json` with an approved `mcpServers` block and a different
   `servers` block showed only the first, while VS Code runs the second.
 

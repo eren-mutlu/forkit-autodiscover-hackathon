@@ -780,13 +780,31 @@ def category_evidence(record: dict[str, Any]) -> tuple[str, str | None]:
     return UNKNOWN, None
 
 
-def _approval_state(passport_id: str, approvals: list[dict[str, Any]]) -> tuple[str, str | None]:
+def _approval_covers(record: dict[str, Any], config_hash: str | None) -> bool:
+    """An approved record, for these settings if it is pinned to a ``config_hash``."""
+    pinned = record.get("config_hash")
+    return str(record.get("status", "")).lower() == "approved" and (not pinned or pinned == config_hash)
+
+
+def _approval_state(
+    passport_id: str, approvals: list[dict[str, Any]], config_hash: str | None = None
+) -> tuple[str, str | None]:
+    """approved, pending or missing. An approval pinned to other settings is
+    ``pending``: a person approved this tool, but not the way it is set up now."""
     records = [a for a in approvals if a.get("passport_id") == passport_id]
-    if any(str(a.get("status", "")).lower() == "approved" for a in records):
-        return "approved", next(a.get("approval_id") for a in records if str(a.get("status")).lower() == "approved")
+    for a in records:
+        if _approval_covers(a, config_hash):
+            return "approved", a.get("approval_id")
     if records:
         return "pending", records[0].get("approval_id")
     return "missing", None
+
+
+def changed_since_approval(passport_id: str, approvals: list[dict[str, Any]], config_hash: str | None) -> bool:
+    """True when the only thing between this tool and "approved" is a settings change."""
+    records = [a for a in approvals if a.get("passport_id") == passport_id
+               and str(a.get("status", "")).lower() == "approved"]
+    return bool(records) and not any(_approval_covers(a, config_hash) for a in records)
 
 
 def _finding(rule: dict[str, Any], subject_type: str, subject_id: str, passport_id: str,
@@ -814,7 +832,7 @@ def _eval_passport(rule: dict[str, Any], rec: dict[str, Any], approvals: list[di
                 return None
             evidence.update(category=cat, category_evidence=ev)
         elif cond == "approval":
-            state, appr_id = _approval_state(rec["passport_id"], approvals)
+            state, appr_id = _approval_state(rec["passport_id"], approvals, rec.get("config_hash"))
             if state not in val:
                 return None
             evidence.update(approval=state, approval_id=appr_id or UNKNOWN)
@@ -835,7 +853,7 @@ def _eval_change(rule: dict[str, Any], old: dict[str, Any], new: dict[str, Any],
             evidence.update(access_mode_before=old.get("access_mode"), access_mode_after=new.get("access_mode"),
                             config_hash_before=old.get("config_hash"), config_hash_after=new.get("config_hash"))
         elif cond == "approval":
-            state, appr_id = _approval_state(new["passport_id"], approvals)
+            state, appr_id = _approval_state(new["passport_id"], approvals, new.get("config_hash"))
             if state not in val:
                 return None
             evidence.update(approval=state, approval_id=appr_id or UNKNOWN)
@@ -1445,7 +1463,7 @@ class AutoDiscoverEngine:
 
         coverage = []
         for pid, p in sorted(passports.items()):
-            state, appr_id = _approval_state(pid, approvals)
+            state, appr_id = _approval_state(pid, approvals, p.get("config_hash"))
             coverage.append({"passport_id": pid, "tool_name": p.get("tool_name", UNKNOWN),
                              "source_path": p.get("source_path", UNKNOWN), "state": state,
                              "approval_id": appr_id or UNKNOWN})

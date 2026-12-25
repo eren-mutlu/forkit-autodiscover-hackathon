@@ -391,7 +391,9 @@ jobs:
 
 To approve a server, add its passport ID to `.autodiscover/approvals.json` in the same repository (see
 [`examples/mcp-gate/`](examples/mcp-gate/)). The ID only changes if the server's name, command or config file
-changes, so editing its arguments later is drift on the same passport, not a new tool. This repository runs the
+changes, so editing its arguments later is drift on the same passport, not a new tool. To have such an edit reviewed
+too, pin the approval: add the tool's `config_hash` from the JSON scan output to its record. The approval then covers
+only that command, arguments, URL and set of env and header names, and the gate fails after any change to them. This repository runs the
 action on itself in [`autodiscover-gate.yml`](.github/workflows/autodiscover-gate.yml): the approved example passes
 and the unapproved one is blocked.
 

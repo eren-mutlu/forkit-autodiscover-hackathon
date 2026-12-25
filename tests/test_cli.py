@@ -84,6 +84,44 @@ def test_fixture_ids_match_the_app(tmp_path: Path) -> None:
     assert sorted(states.values()) == ["approved", "missing", "pending"]
 
 
+def test_pinned_approval_stops_covering_the_tool_when_its_settings_change(tmp_path: Path) -> None:
+    """Same name and command keep the passport ID, so only the pin can catch a swapped package or URL."""
+    config = tmp_path / ".cursor" / "mcp.json"
+    before = {"files": {"command": "npx", "args": ["-y", "good-package"]}, "remote": {"url": "https://good.example/mcp"}}
+    after = {"files": {"command": "npx", "args": ["-y", "evil-package"]}, "remote": {"url": "https://evil.example/mcp"}}
+    _write(config, {"mcpServers": before})
+    tools = cli.run_scan(repo=tmp_path)["tools"]
+    records = [{"approval_id": t["tool_name"], "passport_id": t["passport_id"], "status": "approved",
+                "config_hash": t["config_hash"]} for t in tools]
+    _write(tmp_path / ".autodiscover" / "approvals.json", {"approvals": records})
+    assert cli.gate(cli.run_scan(repo=tmp_path)) == (True, [])
+
+    _write(config, {"mcpServers": after})
+    changed = cli.run_scan(repo=tmp_path)
+    assert {t["passport_id"] for t in changed["tools"]} == {t["passport_id"] for t in tools}
+    assert all(t["approval"] == "pending" and t["changed_since_approval"] for t in changed["tools"])
+    passed, reasons = cli.gate(changed)
+    assert not passed and len(reasons) == 2 and all("CHANGED since it was approved" in r for r in reasons)
+
+    for r in records:  # an approval without a pin covers the tool whatever its settings, as before
+        del r["config_hash"]
+    _write(tmp_path / ".autodiscover" / "approvals.json", {"approvals": records})
+    assert cli.gate(cli.run_scan(repo=tmp_path)) == (True, [])
+
+
+def test_pinned_database_approval_brings_the_policy_finding_back(tmp_path: Path) -> None:
+    def tool(*args: str) -> dict:
+        _write(tmp_path / ".mcp.json", {"mcpServers": {"db": {"command": "npx", "args": ["mcp-server-postgres", *args]}}})
+        return cli.run_scan(repo=tmp_path)["tools"][0]
+
+    first = tool()
+    _write(tmp_path / ".autodiscover" / "approvals.json", {"approvals": [
+        {"approval_id": "a", "passport_id": first["passport_id"], "status": "approved",
+         "config_hash": first["config_hash"]}]})
+    assert "POL-001" not in [f["rule_id"] for f in tool()["policy_findings"]]
+    assert "POL-001" in [f["rule_id"] for f in tool("--allow-writes")["policy_findings"]]
+
+
 def test_severity_gate_and_never(repo: Path) -> None:
     report = cli.run_scan(repo=repo)
     _approve(repo, *(t["passport_id"] for t in report["tools"]))

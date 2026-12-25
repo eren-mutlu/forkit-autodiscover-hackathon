@@ -41,6 +41,7 @@ from .engine import (
     _load_config,
     _now,
     _safe_error,
+    changed_since_approval,
     discover_tools,
     evaluate_policies,
     load_policies,
@@ -164,11 +165,12 @@ def run_scan(
     findings = evaluate_policies(rules, candidates, {}, approvals)
     tools = []
     for cand in sorted(candidates, key=lambda c: (c["source_path"], c["tool_name"], c["passport_id"])):
-        state, approval_id = _approval_state(cand["passport_id"], approvals)
+        state, approval_id = _approval_state(cand["passport_id"], approvals, cand["config_hash"])
         tool = {k: cand.get(k, UNKNOWN) for k in OUTPUT_FIELDS if k != "minted_at"}
         tool["scope"] = cand.get("scope", UNKNOWN)
         tool["approval"] = state
         tool["approval_id"] = approval_id or UNKNOWN
+        tool["changed_since_approval"] = changed_since_approval(cand["passport_id"], approvals, cand["config_hash"])
         tool["policy_findings"] = [
             {k: f[k] for k in ("rule_id", "severity", "title", "evidence")}
             for f in findings if f["passport_id"] == cand["passport_id"]
@@ -210,7 +212,8 @@ def gate(report: dict[str, Any], fail_on: str = "unapproved") -> tuple[bool, lis
     if fail_on == "unapproved":
         for t in report["tools"]:
             if t["passport_type"] == PASSPORT_TYPE and t["approval"] != "approved":
-                reasons.append(f"{t['tool_name']} in {t['source_path']} is {t['approval'].upper()} "
+                state = "CHANGED since it was approved" if t["changed_since_approval"] else t["approval"].upper()
+                reasons.append(f"{t['tool_name']} in {t['source_path']} is {state} "
                                f"(passport {t['passport_id']})")
         return not reasons, reasons
     order = sorted(SEVERITIES, key=SEVERITIES.index, reverse=True)  # critical first
