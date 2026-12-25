@@ -321,7 +321,7 @@ def discover_tools(config_paths: list[str | Path], base_dir: str | Path = ".") -
     candidates: list[dict[str, Any]] = []
     for cfg in config_paths:
         cfg_path = Path(cfg) if Path(cfg).is_absolute() else base / cfg
-        data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        data = _load_config(cfg_path)
         candidates += _candidates_from_config(
             data, _source_path(cfg_path, base), _KNOWN_CLIENTS.get(cfg_path.name, UNKNOWN)
         )
@@ -475,8 +475,33 @@ def workspace_config_locations(workspaces: list[str | Path] | None) -> list[dict
     return out
 
 
+_JSONC_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/', re.DOTALL)
+_TRAILING_COMMA = re.compile(r'"(?:\\.|[^"\\])*"|,(?=\s*[}\]])', re.DOTALL)
+
+
+def _strip_jsonc(text: str) -> str:
+    """Blank out ``//`` and ``/* */`` comments and trailing commas.
+
+    Editors accept both in their settings files. Strings are matched first, so a
+    ``https://`` URL or a ``,]`` inside a value is never touched, and every
+    removed character becomes a space, so parse errors keep their line numbers.
+    """
+    def blank(m: re.Match[str]) -> str:
+        found = m.group(0)
+        return found if found.startswith('"') else re.sub(r"[^\r\n]", " ", found)
+    return _TRAILING_COMMA.sub(blank, _JSONC_TOKEN.sub(blank, text))
+
+
+def _parse_json_config(text: str) -> Any:
+    """Strict JSON first; only a file that fails is retried as JSON with comments."""
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return json.loads(_strip_jsonc(text))
+
+
 def _load_config(path: Path) -> Any:
-    """Read one config file as data (JSON, or TOML for Codex). Never executes it."""
+    """Read one config file as data (JSON with or without comments, or TOML for Codex). Never executes it."""
     with path.open("rb") as fh:
         raw = fh.read(MAX_CONFIG_BYTES + 1)
     if len(raw) > MAX_CONFIG_BYTES:
@@ -493,7 +518,7 @@ def _load_config(path: Path) -> Any:
             raise json.JSONDecodeError(str(exc).split("(")[0].strip(), text, 0) from exc
         servers = data.get("mcp_servers") if isinstance(data, dict) else None
         return {"mcpServers": servers if isinstance(servers, dict) else {}}
-    return json.loads(text)
+    return _parse_json_config(text)
 
 
 def _candidates_from_location(data: Any, label: str, client: str, home: str | None) -> list[dict[str, Any]]:

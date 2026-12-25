@@ -19,6 +19,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Proposal for Footprints: [MCP server approvals and a pull request check](docs/proposals/footprints-mcp-approvals.md).
 - README section "Part of the Forkit community".
 
+### Fixed
+
+- Config files with `//` or `/* */` comments, trailing commas or a byte order mark are now read. Editors accept
+  them, but the scanner reported them as invalid JSON and listed none of their servers. `--config` also reads
+  Codex `config.toml` now.
+
 ### Changed
 
 - Verified that the bundled Forkit Core is identical to upstream `c3857c2`, the version Footprints pins, and
