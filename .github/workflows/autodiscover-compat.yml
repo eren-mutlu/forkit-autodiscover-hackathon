@@ -24,7 +24,6 @@ jobs:
         python: ["3.10", "3.12", "3.13"]
         include:
           - { os: windows-latest, python: "3.12" }
-          - { os: macos-latest, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
         with:

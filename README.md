@@ -53,7 +53,7 @@ going. This repository is where that continues.
 | Status | |
 |---|---|
 | **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Codex, Gemini CLI, Kiro, Roo Code and Copilot CLI, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
-| **Quality** | 616 tests (240 for AutoDiscover itself), ruff and CI on every push, on Linux, Windows and macOS with Python 3.10 to 3.13 |
+| **Quality** | 616 tests (240 for AutoDiscover itself), ruff and CI on every push, on Linux (Python 3.10 to 3.13) and Windows; macOS paths are covered with simulated homes |
 | **New in 0.3.0** | A [one-line install](#try-it-on-your-computer-in-one-line), [approvals from the command line](#block-unapproved-mcp-servers-in-pull-requests-github-action) or in the app that stop counting when a tool's settings change, [GitHub code scanning alerts](#show-the-findings-in-githubs-security-tab), a [pre-commit hook](#block-them-before-they-are-committed-pre-commit) and four more clients ([release notes](docs/releases/v0.3.0.md)) |
 | **Help wanted** | [Add an MCP client](CONTRIBUTING.md#add-support-for-an-mcp-client): usually a few lines and a test |
 
