@@ -45,6 +45,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Approve a tool in the app.** Passports has an approval panel: pick a registered tool, enter your name and the
   actions it may take. Every card shows its approval state, including "changed since approval". Approvals given there
   stay in the app's own store, can be withdrawn, and are part of the audit ZIP.
+- **Installable command.** `pipx install git+https://github.com/eren-mutlu/forkit-autodiscover-hackathon` (or `uvx`)
+  gives an `autodiscover` command that works in any folder. CI installs the built wheel and runs it.
 
 ### Changed
 

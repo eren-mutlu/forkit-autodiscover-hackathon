@@ -76,6 +76,7 @@ dev = [
 
 [project.scripts]
 forkit = "forkit.cli.main:main"
+autodiscover = "autodiscover.__main__:main"
 
 [project.urls]
 Homepage   = "https://github.com/Forkit-Dev-Core/Forkit_Dev"
@@ -83,7 +84,13 @@ Repository = "https://github.com/Forkit-Dev-Core/Forkit_Dev"
 Issues     = "https://github.com/Forkit-Dev-Core/Forkit_Dev/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["forkit", "forkit_core", "forkit_langchain", "forkit_langgraph", "forkit_openclaw"]  # ship both during transition
+packages = ["forkit", "forkit_core", "forkit_langchain", "forkit_langgraph", "forkit_openclaw", "autodiscover"]  # ship both during transition
+
+# AutoDiscover's modules live in src/ for the Streamlit app. In the wheel they move under the
+# autodiscover package, because a top-level module called "src" would clash with other projects.
+[tool.hatch.build.targets.wheel.force-include]
+"src" = "autodiscover/_app"
+"fixtures/policies.json" = "autodiscover/fixtures/policies.json"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -91,6 +98,7 @@ include = [
   "/CONTRIBUTING.md", "/CODE_OF_CONDUCT.md", "/CODEOWNERS", "/SECURITY.md",
   "/forkit/**/*.py", "/forkit_core/**/*.py", "/forkit_langchain/**/*.py",
   "/forkit_langgraph/**/*.py", "/forkit_openclaw/**/*.py",
+  "/autodiscover/**/*.py", "/src/**/*.py", "/fixtures/policies.json",
 ]
 exclude = [
   "**/node_modules", "**/__pycache__", "**/.forkit*", "**/.env*", "**/.venv",

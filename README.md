@@ -308,6 +308,28 @@ counts and a friendly placeholder for the live map.
 
 ## Quickstart
 
+### Try it on your computer in one line
+
+Needs [uv](https://docs.astral.sh/uv/) and Git, and leaves nothing installed. It reads the MCP configs of the AI apps on
+your computer, prints what it finds with secrets removed, and writes nothing:
+
+```bash
+uvx --from git+https://github.com/eren-mutlu/forkit-autodiscover-hackathon autodiscover scan --local --fail-on never
+```
+
+To keep the command, install it in its own environment:
+
+```bash
+pipx install git+https://github.com/eren-mutlu/forkit-autodiscover-hackathon
+autodiscover scan --repo .        # the MCP servers this repository would give your team
+autodiscover approve github-mcp --by "Your name"
+```
+
+The package is not on PyPI yet. It includes this repository's copy of Forkit Core under its own name, `forkit-core`, so
+use `uvx` or `pipx` rather than installing it next to another `forkit-core`.
+
+### Run the app and the tests
+
 Requires Python 3.10+. Run everything from the repository root.
 
 ```bash
@@ -326,6 +348,7 @@ streamlit run app.py
 ### Scan from the command line (no Streamlit)
 
 The same discovery, identity and rules run headless, for scripts and CI. The scan is read-only and writes no registry.
+From a checkout use `python -m autodiscover`; once installed, the same command is `autodiscover`.
 
 ```bash
 # MCP configs committed to a repository (.vscode/mcp.json, .cursor/mcp.json, .mcp.json, .codex/config.toml,

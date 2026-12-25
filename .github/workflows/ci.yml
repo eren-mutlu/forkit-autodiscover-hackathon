@@ -33,6 +33,17 @@ jobs:
         run: pytest
       - name: Build wheel and source distribution
         run: python -m build
+      - name: The installed wheel runs outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/installed"
+          "$RUNNER_TEMP/installed/bin/pip" install --quiet dist/*.whl
+          cd "$RUNNER_TEMP"
+          gate=(installed/bin/autodiscover scan --repo)
+          "${gate[@]}" "$GITHUB_WORKSPACE/examples/mcp-gate/approved"
+          if "${gate[@]}" "$GITHUB_WORKSPACE/examples/mcp-gate/unapproved"; then
+            echo "The installed command let an unapproved MCP server through." >&2
+            exit 1
+          fi
 
   web:
     name: web

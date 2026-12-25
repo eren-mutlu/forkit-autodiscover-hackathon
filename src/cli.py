@@ -313,7 +313,7 @@ def safe_render(report: dict[str, Any], fmt: str, passed: bool, reasons: list[st
 # ── Entry point ────────────────────────────────────────────────────────────────
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m autodiscover",
+    parser = argparse.ArgumentParser(prog="autodiscover",
                                      description="AutoDiscover: find AI tools and check them against your rules.")
     sub = parser.add_subparsers(dest="command", required=True)
     scan = sub.add_parser("scan", help="scan MCP configs (read-only, writes no registry)")

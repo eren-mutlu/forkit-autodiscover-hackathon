@@ -1,1 +1,1 @@
-"""Entry point package so the scanner runs as ``python -m autodiscover`` from the repository root."""
+"""AutoDiscover: find AI tools and check them against your rules (``python -m autodiscover``)."""
