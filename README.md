@@ -53,8 +53,9 @@ going. This repository is where that continues.
 | Status | |
 |---|---|
 | **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Codex, Gemini CLI, Kiro, Roo Code and Copilot CLI, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
-| **Quality** | 580 tests (188 for AutoDiscover itself), ruff and CI on every push, on Linux, Windows and macOS with Python 3.10 to 3.13 |
-| **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI, and a [GitHub Action](#block-unapproved-mcp-servers-in-pull-requests-github-action) that blocks unapproved MCP servers in pull requests, and a [CycloneDX AI-BOM export](#scan-from-the-command-line-no-streamlit) |
+| **Quality** | 616 tests (240 for AutoDiscover itself), ruff and CI on every push, on Linux, Windows and macOS with Python 3.10 to 3.13 |
+| **New in 0.3.0** | A [one-line install](#try-it-on-your-computer-in-one-line), [approvals from the command line](#block-unapproved-mcp-servers-in-pull-requests-github-action) or in the app that stop counting when a tool's settings change, [GitHub code scanning alerts](#show-the-findings-in-githubs-security-tab), a [pre-commit hook](#block-them-before-they-are-committed-pre-commit) and four more clients ([release notes](docs/releases/v0.3.0.md)) |
+| **Help wanted** | [Add an MCP client](CONTRIBUTING.md#add-support-for-an-mcp-client): usually a few lines and a test |
 
 Built by our team with teammate [Udan M](https://github.com/UdanM), on top of
 [Forkit Core](https://github.com/Forkit-Dev-Core/Forkit_Dev). Passport IDs come from Forkit Core's own
@@ -123,6 +124,9 @@ Start it with a double-click on **`Start AutoDiscover.cmd`** (Windows) or `./sta
 | `src/timeline.py` | Activity timeline: strict observer-log parser, runs, agents, delegation, checks, checkpoints |
 | `src/audit_archive.py` | Audit records (append-only Git archive) and its verifier |
 | `src/ask.py` | Ask Forkit: record matching with citations, optional local model |
+| `src/cli.py` | The `autodiscover` command: `scan`, `approve` and the gate |
+| `src/approvals.py` | Approval records, pinned to a tool's settings, for the command and the app |
+| `src/aibom.py`, `src/sarif.py`, `src/footprints.py` | Exports: CycloneDX AI-BOM, SARIF for code scanning, Forkit Footprints evidence |
 | `src/capture/` | Live capture: `mcp_tap.py` (stdio proxy), `collector.py` (HTTP), `events.py` (metadata-only event schema) |
 | `demo/agents/` | Agent configs, synthetic workspace, approvals, the scripted agent, the n8n workflow, `pilot.py` and `run_scenarios.py` |
 | `app.py` | Streamlit demo: Discover → Match → Suggest → Review → Link → Map |
@@ -335,7 +339,7 @@ The app requires Python 3.11+ (Streamlit does); the `autodiscover` command also 
 ```bash
 pip install -e ".[dev]" -r requirements.txt
 
-# Full test suite (580 tests, about 30 seconds)
+# Full test suite (616 tests, about 30 seconds)
 python -m pytest -q
 
 # Live demo (or double-click "Start AutoDiscover.cmd" on Windows, ./start-autodiscover.sh elsewhere)

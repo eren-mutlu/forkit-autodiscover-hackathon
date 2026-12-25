@@ -31,6 +31,7 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .aibom import AUTODISCOVER_VERSION
 from .approvals import ApprovalError, build_record, save_approvals, select_tools
 from .engine import (
     _WORKSPACE_CONFIGS,
@@ -338,6 +339,7 @@ def safe_render(report: dict[str, Any], fmt: str, passed: bool, reasons: list[st
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="autodiscover",
                                      description="AutoDiscover: find AI tools and check them against your rules.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {AUTODISCOVER_VERSION}")
     sub = parser.add_subparsers(dest="command", required=True)
     scan = sub.add_parser("scan", help="scan MCP configs (read-only, writes no registry)")
     scan.add_argument("--repo", help="repository folder: scans " + ", ".join("/".join(p) for _, p in _WORKSPACE_CONFIGS))

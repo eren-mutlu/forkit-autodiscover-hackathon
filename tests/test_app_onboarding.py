@@ -94,7 +94,7 @@ def test_approve_in_the_app_then_an_edit_needs_a_new_review():
 
     def cards():
         return " ".join(m.value for m in at.markdown if "card-body" in m.value)
-    assert (cards().count(">APPROVED<"), cards().count("WAITING FOR APPROVAL"), cards().count("NO APPROVAL")) == (1, 1, 1)
+    assert (cards().count(">APPROVED<"), cards().count(">PENDING<"), cards().count("NO APPROVAL")) == (1, 1, 1)
 
     _button(at, "Approve tool").click().run()  # no name yet
     assert any("needs the name" in e.value for e in at.error) and cards().count(">APPROVED<") == 1

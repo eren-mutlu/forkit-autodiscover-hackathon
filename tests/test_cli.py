@@ -218,3 +218,12 @@ def test_gate_examples_used_by_the_github_action() -> None:
     passed, reasons = cli.gate(unapproved)
     assert not passed and "postgres-mcp" in reasons[0]
     assert "FAKE_ci_pass" not in cli.safe_render(unapproved, "json", passed, reasons)
+
+
+def test_version_flag_matches_the_changelog(capsys) -> None:
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["--version"])
+    assert stop.value.code == 0
+    version = capsys.readouterr().out.split()[-1]
+    section = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("# AutoDiscover\n", 1)[1]
+    assert f"## [{version}]" in section and (ROOT / f"docs/releases/v{version}.md").is_file()

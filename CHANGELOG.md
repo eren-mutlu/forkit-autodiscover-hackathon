@@ -11,6 +11,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-25 · approvals you can trust, and a one-line install
+
+Release notes: [docs/releases/v0.3.0.md](docs/releases/v0.3.0.md).
+
 ### Added
 
 - `--format footprints`: MCP servers as [Forkit Footprints](https://github.com/Forkit-Dev-Core/footprints) evidence
@@ -54,6 +58,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   servers, unreadable configs and rule findings, each on the server's line in its config. Validated against the
   official schema. Findings in the JSON report now include the rule's `explanation`.
 - CI runs the AutoDiscover tests on Linux, Windows and macOS, with Python 3.10 to 3.13.
+- `autodiscover --version`, a contributor guide for adding an MCP client, and an issue form to request one.
 
 ### Changed
 

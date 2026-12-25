@@ -350,7 +350,7 @@ def approval_badge(tool: dict[str, Any]) -> str:
         return badge("APPROVED", "ok")
     if changed_since_approval(tool["passport_id"], engine().approvals(), tool.get("config_hash")):
         return badge("CHANGED SINCE APPROVAL", "bad")
-    return badge("WAITING FOR APPROVAL", "warn") if state == "pending" else badge("NO APPROVAL", "bad")
+    return badge("PENDING", "warn") if state == "pending" else badge("NO APPROVAL", "bad")
 
 
 def approval_file(approval_id: str) -> str:

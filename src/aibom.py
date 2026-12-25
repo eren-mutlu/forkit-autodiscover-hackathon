@@ -31,7 +31,7 @@ from typing import Any
 
 from .engine import UNKNOWN
 
-AUTODISCOVER_VERSION = "0.2.0"
+AUTODISCOVER_VERSION = "0.3.0"
 SPEC_VERSION = "1.6"
 _NAMESPACE = uuid.UUID("6f1d3c1e-6a0b-4c55-9a43-0b7d1c2e5f10")
 _PROPERTY_FIELDS = (
