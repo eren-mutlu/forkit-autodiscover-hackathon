@@ -177,3 +177,35 @@ def test_oversized_config_is_refused(tmp_path: Path) -> None:
     write(loc("linux", home, env, "cursor")["path"], '{"mcpServers": {}, "pad": "' + "x" * (1024 * 1024) + '"}')
     row = next(r for r in scan_local_machine("linux", home, env)["locations"] if r["client"] == "cursor")
     assert row["status"] == "invalid_format"
+
+
+# ── Gemini CLI, Kiro, Roo Code, Copilot CLI ────────────────────────────────────
+
+@pytest.mark.parametrize("platform", ["win32", "darwin", "linux"])
+def test_gemini_kiro_and_copilot_user_configs_are_found(tmp_path: Path, platform: str) -> None:
+    home, env = machine(tmp_path, platform)
+    write(home / ".gemini" / "settings.json", {"theme": "dark", "mcpServers": {
+        "search": {"url": "https://old.example/sse", "httpUrl": "https://x.example/mcp?key=" + SECRET}}})
+    write(home / ".kiro" / "settings" / "mcp.json", {"mcpServers": {"aws": {"command": "uvx", "disabled": True}}})
+    write(home / ".copilot" / "mcp-config.json", {"mcpServers": {"gh": {"command": "npx", "env": {"T": SECRET}}}})
+    found = {c["client"]: c for c in scan_local_machine(platform, home, env)["candidates"]}
+    assert set(found) == {"gemini-cli", "kiro", "copilot-cli"}
+    assert found["gemini-cli"]["url"].startswith("https://x.example/mcp") and found["gemini-cli"]["transport"] == "http"
+    assert found["kiro"]["enabled"] is False
+    assert SECRET not in json.dumps(list(found.values())) and USERNAME not in json.dumps(list(found.values()))
+
+
+def test_copilot_home_override_is_labelled_by_token(tmp_path: Path) -> None:
+    home, _ = machine(tmp_path)
+    found = loc("linux", home, {"COPILOT_HOME": str(home / "moved")}, "copilot-cli")
+    assert found["label"] == "%COPILOT_HOME%/mcp-config.json" and found["path"] == home / "moved" / "mcp-config.json"
+
+
+def test_repository_scan_covers_gemini_kiro_and_roo(tmp_path: Path) -> None:
+    from src.cli import scan_repository
+
+    for rel in (".gemini/settings.json", ".kiro/settings/mcp.json", ".roo/mcp.json"):
+        write(tmp_path / rel, {"mcpServers": {"docs": {"command": "npx"}}})
+    found = scan_repository(tmp_path)["candidates"]
+    assert {c["client"] for c in found} == {"gemini-cli", "kiro", "roo-code"}
+    assert len({c["passport_id"] for c in found}) == 3  # same name and command, different files

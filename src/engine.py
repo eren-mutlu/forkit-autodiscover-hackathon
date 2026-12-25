@@ -215,6 +215,11 @@ def derive_passport_id(
 _TRANSPORTS = {"stdio", "http", "sse", "streamable-http", "streamablehttp", "ws", "websocket"}
 
 
+def _url(spec: dict[str, Any]) -> Any:
+    """Remote endpoint. Windsurf says ``serverUrl``; Gemini CLI's ``httpUrl`` wins over its ``url``."""
+    return spec.get("httpUrl") or spec.get("url") or spec.get("serverUrl")
+
+
 def _transport(spec: dict[str, Any]) -> str:
     """Observed transport: declared ``type``/``transport``, else inferred from
     ``command`` (stdio) or ``url`` (http). Neither -> UNKNOWN."""
@@ -223,7 +228,7 @@ def _transport(spec: dict[str, Any]) -> str:
         if isinstance(val, str) and val.lower() in _TRANSPORTS:
             return val.lower()
     has_cmd = isinstance(spec.get("command"), str) and bool(spec["command"])
-    has_url = isinstance(spec.get("url") or spec.get("serverUrl"), str)
+    has_url = isinstance(_url(spec), str)
     if has_cmd and not has_url:
         return "stdio"
     if has_url and not has_cmd:
@@ -311,7 +316,7 @@ def _candidates_from_config(
             "transport": _transport(spec),
             "enabled": _enabled(spec),
         }
-        url = spec.get("url") or spec.get("serverUrl")  # serverUrl: Windsurf
+        url = _url(spec)
         if url:
             record["url"] = mask(_redact_string(str(url)))
         if spec.get("headers"):
@@ -374,6 +379,9 @@ _LOCATIONS: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
         ("claude-code", "%USERPROFILE%", (".claude.json",)),
         ("windsurf", "%USERPROFILE%", (".codeium", "windsurf", "mcp_config.json")),
         ("codex", "%CODEX_HOME%", ("config.toml",)),
+        ("gemini-cli", "%USERPROFILE%", (".gemini", "settings.json")),
+        ("kiro", "%USERPROFILE%", (".kiro", "settings", "mcp.json")),
+        ("copilot-cli", "%COPILOT_HOME%", ("mcp-config.json",)),
     ],
     "macos": [
         ("claude-desktop", "~", ("Library", "Application Support", "Claude", "claude_desktop_config.json")),
@@ -383,6 +391,9 @@ _LOCATIONS: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
         ("claude-code", "~", (".claude.json",)),
         ("windsurf", "~", (".codeium", "windsurf", "mcp_config.json")),
         ("codex", "%CODEX_HOME%", ("config.toml",)),
+        ("gemini-cli", "~", (".gemini", "settings.json")),
+        ("kiro", "~", (".kiro", "settings", "mcp.json")),
+        ("copilot-cli", "%COPILOT_HOME%", ("mcp-config.json",)),
     ],
     "linux": [
         ("claude-desktop", "~", (".config", "Claude", "claude_desktop_config.json")),
@@ -392,6 +403,9 @@ _LOCATIONS: dict[str, list[tuple[str, str, tuple[str, ...]]]] = {
         ("claude-code", "~", (".claude.json",)),
         ("windsurf", "~", (".codeium", "windsurf", "mcp_config.json")),
         ("codex", "%CODEX_HOME%", ("config.toml",)),
+        ("gemini-cli", "~", (".gemini", "settings.json")),
+        ("kiro", "~", (".kiro", "settings", "mcp.json")),
+        ("copilot-cli", "%COPILOT_HOME%", ("mcp-config.json",)),
     ],
 }
 
@@ -403,7 +417,17 @@ _WORKSPACE_CONFIGS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("cursor", (".cursor", "mcp.json")),
     ("claude-code", (".mcp.json",)),
     ("codex", (".codex", "config.toml")),
+    ("gemini-cli", (".gemini", "settings.json")),
+    ("kiro", (".kiro", "settings", "mcp.json")),
+    ("roo-code", (".roo", "mcp.json")),
 )
+
+# Clients whose settings folder can be moved with an environment variable:
+# token -> (variable, default folder in the home directory).
+_MOVABLE_HOMES = {
+    "%CODEX_HOME%": ("CODEX_HOME", ".codex"),
+    "%COPILOT_HOME%": ("COPILOT_HOME", ".copilot"),
+}
 
 MAX_CONFIG_BYTES = 1024 * 1024
 
@@ -431,13 +455,14 @@ def known_config_locations(
     }
     out = []
     for client, token, parts in _LOCATIONS[plat]:
-        if token == "%CODEX_HOME%":
-            if env.get("CODEX_HOME"):
-                base: Path | None = Path(env["CODEX_HOME"])
+        if token in _MOVABLE_HOMES:
+            variable, folder = _MOVABLE_HOMES[token]
+            if env.get(variable):
+                base: Path | None = Path(env[variable])
             else:
-                # Default Codex home: ~/.codex. Keep the label username-free.
+                # Not moved: ~/.codex or ~/.copilot. Keep the label username-free.
                 token = "%USERPROFILE%" if plat == "windows" else "~"
-                parts = (".codex", *parts)
+                parts = (folder, *parts)
                 base = userprofile if plat == "windows" else home_path
         else:
             base = bases[token]

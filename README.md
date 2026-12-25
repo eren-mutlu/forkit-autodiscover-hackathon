@@ -52,7 +52,7 @@ going. This repository is where that continues.
 
 | Status | |
 |---|---|
-| **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf and Codex, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
+| **Works today** | Discovery of MCP servers in Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Codex, Gemini CLI, Kiro, Roo Code and Copilot CLI, plus installed AI CLIs, apps and extensions; deterministic passports; drift; policy-as-code (19 rules); consent-gated linking; incidents; provenance map; activity timeline; tamper-evident audit ZIP and Git archive; live capture of real agent runs |
 | **Quality** | 580 tests (188 for AutoDiscover itself), ruff and CI on every push |
 | **New** | A headless [`scan` command](#scan-from-the-command-line-no-streamlit) for scripts and CI, and a [GitHub Action](#block-unapproved-mcp-servers-in-pull-requests-github-action) that blocks unapproved MCP servers in pull requests, and a [CycloneDX AI-BOM export](#scan-from-the-command-line-no-streamlit) |
 | **Next** | An in-app approval flow that writes `approvals.json`, so approving a tool no longer means editing JSON by hand |
@@ -329,7 +329,8 @@ streamlit run app.py
 The same discovery, identity and rules run headless, for scripts and CI. The scan is read-only and writes no registry.
 
 ```bash
-# MCP configs committed to a repository (.vscode/mcp.json, .cursor/mcp.json, .mcp.json, .codex/config.toml)
+# MCP configs committed to a repository (.vscode/mcp.json, .cursor/mcp.json, .mcp.json, .codex/config.toml,
+# .gemini/settings.json, .kiro/settings/mcp.json, .roo/mcp.json)
 python -m autodiscover scan --repo path/to/repo
 
 # Explicit config files, as JSON
@@ -453,9 +454,11 @@ read-only scan of these well-known locations:
 | Linux | `~/.config/Claude/claude_desktop_config.json` | `~/.cursor/mcp.json` | `~/.config/Code/User/mcp.json` |
 
 Also on every OS: Claude Code `~/.claude.json` (user and per-project servers, each project its own source),
-Windsurf `~/.codeium/windsurf/mcp_config.json`, Codex `~/.codex/config.toml` (or `%CODEX_HOME%`), VS Code
+Windsurf `~/.codeium/windsurf/mcp_config.json`, Codex `~/.codex/config.toml` (or `%CODEX_HOME%`), Gemini CLI
+`~/.gemini/settings.json`, Kiro `~/.kiro/settings/mcp.json`, Copilot CLI `~/.copilot/mcp-config.json` (or `%COPILOT_HOME%`), VS Code
 Insiders, and every VS Code profile under `User/profiles/<id>/mcp.json`. Optional **project folders** add
-`.vscode/mcp.json`, `.cursor/mcp.json`, `.mcp.json` and `.codex/config.toml`, labelled by folder name only.
+`.vscode/mcp.json`, `.cursor/mcp.json`, `.mcp.json`, `.codex/config.toml`, `.gemini/settings.json`,
+`.kiro/settings/mcp.json` and `.roo/mcp.json`, labelled by folder name only.
 Each config read is capped at 1 MiB.
 
 With **Also find installed AI clients** ticked, the scan adds CLIs on PATH (`claude`, `codex`, `gemini`,
@@ -576,7 +579,7 @@ All credentials in the fixtures are fake (`FAKE_..._DO_NOT_USE`).
 ## Known limitations
 - Env values are redacted *before* hashing, so rotating only a secret value doesn't register as drift.
   This is deliberate: we never store a derivative of a secret.
-- Discovery reads the `mcpServers` shape (Claude Desktop, Cursor, Claude Code, Windsurf), the `servers` shape (VS Code) and Codex's `[mcp_servers]` TOML.
+- Discovery reads the `mcpServers` shape (Claude Desktop, Cursor, Claude Code, Windsurf, Gemini CLI, Kiro, Roo Code, Copilot CLI), the `servers` shape (VS Code) and Codex's `[mcp_servers]` TOML.
 - The demo tab uses fixture events. Live capture exists (MCP tap and HTTP collector, see Live agents), but it
   covers stdio MCP servers and agents that report to the collector; there is no hook inside closed clients.
 - The activity timeline is only as complete as its observer. The pilot sees its own workspace around each

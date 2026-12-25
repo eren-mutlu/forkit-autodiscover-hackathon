@@ -32,6 +32,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Both server blocks are checked.** A `.vscode/mcp.json` with an approved `mcpServers` block and a different
   `servers` block showed only the first, while VS Code runs the second.
 
+- **Four more MCP clients.** Gemini CLI, Kiro and Copilot CLI user configs (`COPILOT_HOME` respected), and Gemini
+  CLI, Kiro and Roo Code project configs in repositories, so the pull request gate covers them too. Gemini's
+  `httpUrl` is read as the server's endpoint.
+
 ### Changed
 
 - Verified that the bundled Forkit Core is identical to upstream `c3857c2`, the version Footprints pins, and

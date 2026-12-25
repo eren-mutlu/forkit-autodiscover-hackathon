@@ -312,8 +312,7 @@ def build_parser() -> argparse.ArgumentParser:
                                      description="AutoDiscover: find AI tools and check them against your rules.")
     sub = parser.add_subparsers(dest="command", required=True)
     scan = sub.add_parser("scan", help="scan MCP configs (read-only, writes no registry)")
-    scan.add_argument("--repo", help="repository folder: scans .vscode/mcp.json, .cursor/mcp.json, .mcp.json, "
-                                     ".codex/config.toml")
+    scan.add_argument("--repo", help="repository folder: scans " + ", ".join("/".join(p) for _, p in _WORKSPACE_CONFIGS))
     scan.add_argument("--config", action="append", default=[], help="an MCP config file (repeatable)")
     scan.add_argument("--local", action="store_true", help="scan this machine's AI clients' configs")
     scan.add_argument("--include-clients", action="store_true", help="with --local: also list installed AI "

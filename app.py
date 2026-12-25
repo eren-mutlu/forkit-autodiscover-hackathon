@@ -841,11 +841,11 @@ with tab1:
     demo_hint(1)
     if real_mode():
         st.caption("Read-only scan of the well-known MCP config locations on this computer: Claude Desktop, "
-                   "Claude Code, Cursor, VS Code (and Insiders, with profiles), Windsurf and Codex. "
+                   "Claude Code, Cursor, VS Code (and Insiders, with profiles), Windsurf, Codex, Gemini CLI, Kiro and Copilot CLI. "
                    "Nothing is written to those files.")
         st.text_area("Project folders to scan too (optional, one per line)", key="workspace_input",
                      placeholder="~/code/my-project",
-                     help="Looks for .vscode/mcp.json, .cursor/mcp.json, .mcp.json and .codex/config.toml. "
+                     help="Looks for .vscode/mcp.json, .cursor/mcp.json, .mcp.json, .codex/config.toml, .gemini/settings.json, .kiro/settings/mcp.json and .roo/mcp.json. "
                           "Only the folder name is stored, never the full path.")
         st.checkbox("Also find installed AI clients (CLIs on PATH, desktop apps, editor extensions)",
                     value=True, key="include_clients",
